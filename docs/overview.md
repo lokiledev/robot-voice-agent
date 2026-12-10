@@ -12,7 +12,6 @@ Every block of the map leads to the page that explains it.
 <iframe id="lune-map" src="../scenes/architecture-map.html" title="Map of Lune's parts" style="aspect-ratio: 1040 / 640; height: auto;" loading="lazy" allowfullscreen></iframe>
 <div class="scene-actions">
 <button type="button" class="md-button" onclick="document.getElementById('lune-map').requestFullscreen()">Full screen</button>
-<a class="md-button" href="../scenes/architecture-map.html" target="_blank" rel="noopener">Open in a new tab</a>
 </div>
 <figcaption>The map. Hover a block to read what it does, click it to go deeper. Dashed lines carry data: audio in blue-green, video in blue, decisions in gold, thoughts in violet, speech in green and the body's commands in pink.</figcaption>
 </figure>
