@@ -10,7 +10,7 @@ from rva_pydantic import load_yaml
 from rva_robot_sim.animation_assets import ClipName
 from rva_robot_sim.config import SimConfig
 from rva_robot_sim.scenarios import SCENARIOS, Scenario, describe
-from rva_robot_sim.scenes import Person, Scene, at_the_front_desk, two_by_the_table
+from rva_robot_sim.scenes import Person, Scene, Voices, at_the_front_desk, two_by_the_table
 from rva_robot_sim.steps import Play, RobotVoice, Say, Stage
 
 SIM_YAML = Path(__file__).parents[5] / "config" / "reachy_mini_sim" / "sim.yaml"
@@ -51,7 +51,7 @@ def test_mia_greets_the_robot_while_ben_listens() -> None:
         ("ben", ["m_gestic_listen_neutral_02"]),
     ]
     assert scenario.live is None
-    assert scenario.scene.person("mia").voice != scenario.scene.person("ben").voice
+    assert scenario.scene.person("mia").voices != scenario.scene.person("ben").voices
 
 
 def test_you_speak_for_mia_while_ben_still_listens() -> None:
@@ -108,7 +108,7 @@ def test_mia_and_ben_face_each_other_and_cleo_starts_out_of_the_robots_view() ->
     x, y = scene.person("cleo").position
     # The head camera sees 40 degrees each side of its axis.
     assert math.degrees(math.atan2(-y, x)) > 70.0
-    assert len({person.voice for person in scene.people}) == 3
+    assert len({person.voices for person in scene.people}) == 3
 
 
 def test_you_speak_for_mia_who_still_turns_to_the_robot() -> None:
@@ -174,7 +174,7 @@ def test_a_person_is_found_by_name() -> None:
     assert scene.person("ben") == Person(
         name="ben",
         avatar="Adults/Male_Adult_04",
-        voice="am_michael",
+        voices=Voices(phonon="Trevor", kokoro="am_michael"),
         position=(0.8, -0.65),
         turned_deg=0.0,
         carries=None,

@@ -289,9 +289,29 @@ asr:
   # Turns in a live conversation are short; longer ones still work, a little slower.
   max_utterance_s: 20.0
 
+# The synthesizer, by `kind`: phonon, on the CPU, or kokoro, on the GPU. Kokoro instead:
+#   kind: kokoro
+#   model_path: ~/.cache/robot-voice-agent/kokoro/kokoro-v1.0.onnx
+#   voices_path: ~/.cache/robot-voice-agent/kokoro/voices-v1.0.bin
+#   voice: af_heart
+#   deliveries: each with a speed, 1 the voice's own, and a gain_db
+#   respellings: []
 tts:
-  model_path: ~/.cache/robot-voice-agent/kokoro/kokoro-v1.0.onnx
-  voices_path: ~/.cache/robot-voice-agent/kokoro/voices-v1.0.bin
-  voice: af_heart
-  speed: 1.0
+  kind: phonon
+  # Phonon 31m, Apache 2.0. The 40m models are more expressive, but CC BY-NC and gated.
+  model: hf://gradium/phonon-31m-en@92741c5b07d085ff840e26fea8ce43110b87852f
+  language: en
+  quant: q8_0
+  # 6 times faster than real time on 4 cores of a Core Ultra 7, and slower on all 22.
+  threads: 4
+  # "Settled, even-toned and genuinely kind"; `python -m ptts --list-voices` lists the others.
+  voice: Hadley
+  # How each delivery the LLM picks sounds. duration_delta above 0 is slower, below faster: for
+  # Hadley and Micah, -0.3 is 15% faster, and slower stops at 13% from about 0.4.
+  deliveries:
+    neutral: {duration_delta: 0.0, gain_db: 0.0}
+    cheerful: {duration_delta: -0.1, gain_db: 1.0}
+    excited: {duration_delta: -0.3, gain_db: 2.0}
+    calm: {duration_delta: 0.2, gain_db: -2.0}
+    sad: {duration_delta: 0.4, gain_db: -4.0}
   respellings: []

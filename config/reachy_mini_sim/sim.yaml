@@ -21,7 +21,7 @@ interiors:
 scenario: newcomer
 speech:
   directory: ~/.cache/robot-voice-agent/speech
-  sample_rate: 24000  # Kokoro's.
+  sample_rate: 24000  # Phonon's and Kokoro's.
   # The PipeWire sink of config/pipewire/61-rva-sim-room.conf, whose monitor the agent listens to
   # (audio.input_device in runtime.yaml): the scripted lines, and the live voice if any.
   room: rva_sim_room

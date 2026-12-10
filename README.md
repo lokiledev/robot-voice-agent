@@ -14,7 +14,7 @@ Lune answers, its gaze on the speaker; the actions the busy body cannot take are
 ## Why it's interesting
 
 - **Everything runs locally.** The LLM (Qwen3.5-35B-A3B in llama.cpp), speech recognition
-  (Parakeet), speech synthesis (Kokoro), turn-taking (Silero VAD, smart-turn) and face
+  (Parakeet), speech synthesis (Phonon, or Kokoro), turn-taking (Silero VAD, smart-turn) and face
   recognition (YuNet, SFace) all run on one PC with a single GPU. No cloud API, no account, and
   no audio or video leaves the machine.
 - **It hears and sees.** Voice and camera feed the same agent. Lune knows who is in front of
@@ -80,13 +80,10 @@ the models, about 24 GB:
 hf download unsloth/Qwen3.5-35B-A3B-GGUF Qwen3.5-35B-A3B-Q4_K_M.gguf
 hf download istupakov/parakeet-tdt-0.6b-v2-onnx --exclude "*.int8.onnx"
 hf download pipecat-ai/smart-turn-v3 smart-turn-v3.2-cpu.onnx
-mkdir -p ~/.cache/robot-voice-agent/kokoro && cd ~/.cache/robot-voice-agent/kokoro
-curl -LO https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/kokoro-v1.0.onnx
-curl -LO https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/voices-v1.0.bin
 ```
 
-The voice activity and face models, MediaMTX, which streams the camera to the session page, and
-the simulated robot's description download themselves on first use. The TensorRT engines are built on first use too, and kept in
+The voice activity, speech synthesis and face models, MediaMTX, which streams the camera to the
+session page, and the simulated robot's description download themselves on first use. The TensorRT engines are built on first use too, and kept in
 `~/.cache/robot-voice-agent/tensorrt`: about a minute for Parakeet, and about 7 minutes for the
 vision models, the first time `lune see` or `lune` starts.
 
@@ -229,7 +226,7 @@ Then authorize others by voice: "Lune, authorize Bob."
 | `lune` | Everything: the servers below, then the voice agent with its session page |
 | `lune serve-llm` | The LLM server |
 | `lune-mock` | The mock robot; `--interactive` to end actions from the terminal |
-| `lune-sim` | A Reachy Mini on a table, with people around, simulated in Genesis and rendered by Nyx, serving its joints and head camera; what they do is a scenario of `rva_robot_sim/scenarios.py`, `sim.yaml`'s `scenario` or `--scenario`, their lines synthesized by Kokoro on first use; the people idle until the agent or `npc start` starts it; `--viewer` opens Genesis' viewer. The robot, the people and the room download on first use, and the first start compiles Genesis' kernels, about a minute |
+| `lune-sim` | A Reachy Mini on a table, with people around, simulated in Genesis and rendered by Nyx, serving its joints and head camera; what they do is a scenario of `rva_robot_sim/scenarios.py`, `sim.yaml`'s `scenario` or `--scenario`, their lines synthesized by the profile's synthesizer on first use; the people idle until the agent or `npc start` starts it; `--viewer` opens Genesis' viewer. The robot, the people and the room download on first use, and the first start compiles Genesis' kernels, about a minute |
 | `lune head --profile config/reachy_mini_sim` | The head controller: moves the simulated head smoothly, within speed limits, to the poses it is sent, and points its camera at the attention's target when `lune see` or the agent runs, drifting back ahead when there is none; it records its telemetry in rerun, in a `head` session: the robot as its joints put it, and the head's measured, sent and goal poses at each state, with the targets; `--open-rerun` streams it to the viewer too; start `lune-sim` first |
 | `animate` | An experiment, apart from `lune-sim`: one Rocketbox avatar playing Rocketbox clips one after the other (`--clips static/<name> xyz/<name>...`, `--seconds-each`), blinking, skinned in numpy and rendered by Genesis' rasterizer under studio lights, or by Nyx with `--renderer nyx` and `sim.yaml`'s panorama; writes `animation_body.mp4` and a close-up of the face, `animation_face.mp4` (`--output`). The avatar and the clips download and bake with Blender on first use |
 | `npc walk` | Paces one of the simulated people sideways across the robot's view, back and forth (`--person mia`, `--half-width`, `--speed`; `--scenario` if `lune-sim` was given one), to watch the head follow them with `lune head` and `lune see`; Ctrl+C puts them back; start `lune-sim` first |
@@ -239,7 +236,7 @@ Then authorize others by voice: "Lune, authorize Bob."
 | `lune serve-video` | MediaMTX, for the camera on the session page |
 | `lune listen` | Prints what the microphone hears, turn by turn; with `--camera`, also which face in view said it, and whether to the robot; `--replay clip.mp4` watches and hears a video file instead, `--show-debug-ui` opens the camera window |
 | `lune doa` | Prints where the profile's microphone array (`doa`: the reSpeaker, or the simulated robot's) hears speech from, in its own frame and from the camera, to check how the profile places it; `--open-rerun` plots it in rerun, and each of the reSpeaker's beams |
-| `lune say` | Speaks each line you type; `--voice` tries another Kokoro voice |
+| `lune say` | Speaks each line you type, with the deliveries its tags set, e.g. `[excited] We won! [sad] Then it rained.`; `--voice` tries another voice of the profile's synthesizer |
 | `lune llm` | Chat with the LLM alone; tool calls are shown, not run |
 | `lune prompt` | Prints the system prompt built from the profile |
 | `lune see` | Shows the camera with each tracked face, who it is, their gaze, expression and skeleton, beside it the depth, and for each person a timeline of whether they look at the robot, speak and are engaged, with how open their eyes and mouth are; checkboxes choose what is drawn over the camera; with `--open-rerun`, rerun shows the face or hand attended to and each candidate's score; `--no-show-debug-ui` to only log and record, `--no-depth` to leave depth out |
@@ -272,7 +269,7 @@ Nothing the robot learns or records is written to the source tree. The paths are
 | Session recordings and logs | `~/Captures/robot-voice-agent/` |
 | Servers' output, with `lune` | `~/Captures/robot-voice-agent/servers/` |
 | MediaMTX | `~/.local/share/robot-voice-agent/mediamtx/` |
-| Kokoro model | `~/.cache/robot-voice-agent/kokoro/` |
+| Kokoro model, if `tts.kind` is `kokoro` | `~/.cache/robot-voice-agent/kokoro/` |
 | Other models | `~/.cache/huggingface/` |
 
 ## Development
@@ -290,8 +287,9 @@ the conventions the code follows.
 ## Third-party software
 
 The models, Python packages and programs Lune uses, with their authors and licenses, are listed
-in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Speech synthesis pulls in GPL-3.0 components
-(phonemizer and espeak-ng, through kokoro-onnx); the notice explains what that means.
+in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Kokoro, the other speech synthesizer, pulls in
+GPL-3.0 components (phonemizer and espeak-ng, through kokoro-onnx); the notice explains what that
+means.
 
 ## License
 

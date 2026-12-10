@@ -5,7 +5,7 @@ from datetime import UTC, datetime
 from typing import Final
 
 from rva_schemas.abc.recorder import Recorder
-from rva_schemas.dialogue import Spoken, UserUtterance
+from rva_schemas.dialogue import Sentence, Spoken, UserUtterance
 from rva_schemas.record import RobotSentence
 
 
@@ -28,16 +28,18 @@ class TerminalSpeechOutput:
         self._robot_name: Final = robot_name
         self._recorder: Final = recorder
 
-    async def say(self, sentences: AsyncIterator[str], keep_going: Callable[[], bool]) -> Spoken:
+    async def say(
+        self, sentences: AsyncIterator[Sentence], keep_going: Callable[[], bool]
+    ) -> Spoken:
         said: list[str] = []
         cut_short = False
         async for sentence in sentences:
             if not keep_going():
                 cut_short = True
                 break
-            self._recorder.record(RobotSentence(text=sentence))
-            write(f"{self._robot_name}: {sentence}" if not said else f" {sentence}")
-            said.append(sentence)
+            self._recorder.record(RobotSentence(text=sentence.text))
+            write(f"{self._robot_name}: {sentence.text}" if not said else f" {sentence.text}")
+            said.append(sentence.text)
         if said:
             write("\n")
         return Spoken(text=" ".join(said), end="cut_short" if cut_short else "finished")

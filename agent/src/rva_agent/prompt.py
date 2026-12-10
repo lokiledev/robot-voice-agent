@@ -2,6 +2,7 @@ from typing import Final
 
 import jinja2
 
+from rva_agent.sentences import DELIVERIES
 from rva_schemas.profile import Profile
 
 _ENVIRONMENT: Final = jinja2.Environment(
@@ -20,6 +21,7 @@ def render_system_prompt(profile: Profile, *, vision: bool) -> str:
     """
     return _ENVIRONMENT.get_template("system_prompt.md.j2").render(
         vision=vision,
+        deliveries=DELIVERIES,
         character=profile.character,
         environment=profile.environment,
         capabilities=profile.capabilities,

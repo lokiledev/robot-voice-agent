@@ -34,7 +34,7 @@ The repository is one uv workspace. Each package lives in its domain directory w
 | `llm` | `rva-llm` | `LanguageModel` over an OpenAI-compatible server |
 | `voice/audio` | `rva-voice-audio` | Audio I/O, VAD, end of turn, barge-in; implements `UserInput` and `SpeechOutput` |
 | `voice/asr` | `rva-voice-asr` | `SpeechRecognizer` with Parakeet |
-| `voice/tts` | `rva-voice-tts` | `SpeechSynthesizer` with Kokoro |
+| `voice/tts` | `rva-voice-tts` | `SpeechSynthesizer` with Phonon or Kokoro, and the deliveries' prosody |
 | `voice/respeaker` | `rva-voice-respeaker` | The reSpeaker XVF3800 array, asked over USB where it hears speech from (pyusb) |
 | `vision/faces` | `rva-vision-faces` | Camera, face detection, tracking and recognition, face features, skeletons, depth, face memory; implements `Vision` |
 | `vision/viewer` | `rva-vision-viewer` | Shows the camera as it is processed: the overlay, a Dear PyGui debug window and the RTSP stream; implements `Recorder` |

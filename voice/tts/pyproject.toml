@@ -1,7 +1,7 @@
 [project]
 name = "rva-voice-tts"
 version = "0.1.0"
-description = "Speech synthesis with Kokoro"
+description = "Speech synthesis with Phonon or Kokoro"
 requires-python = ">=3.12"
 license = "Apache-2.0"
 dependencies = [
@@ -9,6 +9,7 @@ dependencies = [
   "numpy>=2.0",
   "onnxruntime-gpu>=1.22; platform_machine == 'aarch64'",
   "onnxruntime-gpu[cuda,cudnn]>=1.22; platform_machine != 'aarch64'",
+  "ptts>=0.8.4",
   "pydantic>=2.11",
   "rva-pydantic",
   "rva-schemas",

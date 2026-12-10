@@ -7,10 +7,11 @@ from pathlib import Path
 import numpy as np
 import numpy.typing as npt
 
+from rva_app.tts import SpeechSynthesisConfig, synthesizer
 from rva_schemas.abc.recorder import Recorder
 from rva_schemas.abc.speaker import SpeakerDetector
 from rva_schemas.audio import AudioClip
-from rva_schemas.dialogue import SpeechSpan
+from rva_schemas.dialogue import Sentence, SpeechSpan
 from rva_voice_asr.parakeet import ParakeetConfig, ParakeetRecognizer
 from rva_voice_audio.config import AudioConfig
 from rva_voice_audio.devices import Microphone, Speaker
@@ -20,9 +21,6 @@ from rva_voice_audio.replay import ReplayedMicrophone, read_sound
 from rva_voice_audio.turn import SmartTurn
 from rva_voice_audio.vad import SileroVad
 from rva_voice_audio.voice import VoiceInput, VoiceOutput
-from rva_voice_tts.kokoro import KokoroConfig, KokoroSynthesizer
-
-_KOKORO_SAMPLE_RATE = 24000
 
 
 @asynccontextmanager
@@ -122,13 +120,14 @@ def _voice_input(
 
 @asynccontextmanager
 async def open_voice_output(
-    audio: AudioConfig, tts: KokoroConfig, robot_speech: RobotSpeech, recorder: Recorder
+    audio: AudioConfig, tts: SpeechSynthesisConfig, robot_speech: RobotSpeech, recorder: Recorder
 ) -> AsyncGenerator[VoiceOutput]:
-    synthesizer = KokoroSynthesizer(tts)
-    async for _ in synthesizer.synthesize("Ready."):
+    speech = synthesizer(tts)
+    # The first sentence is slower, and downloads a catalog voice the first time.
+    async for _ in speech.synthesize(Sentence(text="Ready.", delivery="neutral")):
         pass
-    async with Speaker(audio.output_device, _KOKORO_SAMPLE_RATE) as speaker:
-        yield VoiceOutput(speaker, synthesizer, robot_speech, recorder)
+    async with Speaker(audio.output_device, speech.sample_rate) as speaker:
+        yield VoiceOutput(speaker, speech, robot_speech, recorder)
 
 
 def robot_speech(config: AudioConfig) -> RobotSpeech:

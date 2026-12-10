@@ -51,6 +51,17 @@ class UserUtterance(RVABaseModel):
     were not, and for a typed line."""
 
 
+type Delivery = Literal["neutral", "cheerful", "excited", "calm", "sad"]
+"""How a sentence sounds, as the LLM picks it; the synthesizer decides what each one does."""
+
+
+class Sentence(RVABaseModel):
+    """A sentence for the robot to say, and how it should sound."""
+
+    text: str
+    delivery: Delivery
+
+
 type SpeechEnd = Literal["finished", "talked_over", "cut_short"]
 """How the robot stopped speaking: it said everything, the user talked over it, or it stopped
 after a sentence because it was told not to keep going."""

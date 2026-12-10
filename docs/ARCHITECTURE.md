@@ -159,7 +159,7 @@ flowchart TB
     loop([Agent loop])
     subgraph speaking ["Speaking"]
         direction LR
-        split["Sentence splitter"] --> tts["Speech synthesis<br/>[Kokoro-82M]"]
+        split["Sentence splitter<br/>and delivery tags"] --> tts["Speech synthesis<br/>[Phonon 31m, or Kokoro-82M]"]
         tts --> spk([Speaker])
     end
     hearing -- "utterances" --> loop
@@ -175,8 +175,23 @@ flowchart TB
   up to 20 s at a time; longer ones still work. That takes 1.9 GB where ONNX Runtime's CUDA
   provider took 3.8 GB, at 6 ms per utterance instead of 39, with the same transcripts. If TensorRT
   fails to load, starting fails rather than falling back to CUDA.
-- **Speaking early.** LLM tokens are cut into sentences, and each goes to Kokoro as soon as it is
-  complete while the previous one plays.
+- **Speaking early.** LLM tokens are cut into sentences, and each goes to the synthesizer as soon
+  as it is complete while the previous one plays. Phonon streams a sentence as it makes it: its
+  first 80 ms play about 60 ms after the sentence is complete, and the speaker plays the next
+  chunks right after, with no gap between them.
+- **A synthesizer chosen by the profile.** `tts.kind` in `runtime.yaml` picks Phonon or Kokoro.
+  Both are `SpeechSynthesizer`s, and only `rva-app` knows which one speaks. Phonon 31m, the
+  default, runs on 4 CPU cores, about 6 times faster than real time, and frees the 1 GB of GPU
+  memory that Kokoro takes. More cores are slower: on all 22 of a Core Ultra 7, it was 4.5 times
+  real time against 10 on 8. Kokoro runs on the GPU and makes each sentence whole, in about
+  100 ms.
+- **A voice that follows the mood.** The LLM puts a tag such as `[excited]` or `[sad]` before a
+  sentence, for it and those after it, and the agent takes it out of what is said: a `Sentence`
+  carries its `Delivery`. The history keeps the tags, so that the LLM goes on writing them. Neither
+  synthesizer can be asked for an emotion: a Phonon voice's character comes from its embedding,
+  the same for every sentence, so each delivery changes the pace and the loudness, by
+  `tts.deliveries`. With Hadley, excited is 15% quicker and 2 dB louder, sad 13% slower and 4 dB
+  softer. Exclamation marks and stressed words written in capitals raise Phonon's pitch a little.
 - **Barge-in.** Speech while Lune talks stops the playback, and the history keeps only what was
   heard. The reply stops being written there, and the actions it would have called are dropped.
   Someone who gives their name and asks a question in one breath ("I'm Ben, can you tell us a
@@ -713,7 +728,7 @@ targets.
 - **People to look at.** Microsoft's [Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox)
   avatars, MIT-licensed, with photographed faces that the face detector takes. A scene, written
   as a function in `rva_robot_sim.scenes`, places them, facing the robot or turned away, each
-  with a name and a Kokoro voice. A scenario, written as a function in
+  with a name and a voice of each synthesizer. A scenario, written as a function in
   `rva_robot_sim.scenarios` and named by `sim.yaml` (`--scenario` runs another), picks a scene
   and says what its people do: Rocketbox clips to idle with, and a behavior tree of steps
   (`rva_robot_sim.steps`, on [py_trees](https://github.com/splintered-reality/py_trees)):
@@ -954,7 +969,7 @@ flowchart BT
 | `rva-vla-schemas`, `rva-body-schemas` | The robot API's data types and client interfaces |
 | `rva-agent` | Agent loop, history, system prompt, tools, supervisors, permissions |
 | `rva-llm` | The LLM client over the OpenAI API, and llama-server's launch settings |
-| `rva-voice-audio`, `-asr`, `-tts` | Microphone and speaker, VAD, end of turn, barge-in; Parakeet; Kokoro |
+| `rva-voice-audio`, `-asr`, `-tts` | Microphone and speaker, VAD, end of turn, barge-in; Parakeet; Phonon and Kokoro |
 | `rva-voice-respeaker` | Where the reSpeaker XVF3800 array hears speech from, asked over USB |
 | `rva-vision-faces` | Camera, face detection, tracking and recognition, face features, skeletons, depth, face database, camera stream |
 | `rva-vision-viewer` | Shows the camera as it is processed: overlay, Dear PyGui debug window, RTSP stream; a recorder, so vision runs without it |
@@ -981,7 +996,7 @@ flowchart BT
 | End of turn | smart-turn v3 | CPU |
 | Speech recognition | Parakeet TDT 0.6B v2, English | GPU, fp16 on TensorRT, about 1.5 GB |
 | Dialogue and tools | Qwen3.5-35B-A3B, Q4_K_M | GPU, about 16 GB; some expert layers on the CPU |
-| Speech synthesis | Kokoro-82M, voice `af_heart` | GPU, about 1 GB |
+| Speech synthesis | Phonon 31m, English, voice Hadley, q8_0 (or Kokoro-82M, voice `af_heart`) | CPU, 4 threads (Kokoro: GPU, about 1 GB) |
 | Face detection and embeddings | YuNet, SFace | GPU (SFace on TensorRT), under 0.8 GB with the camera pipeline |
 | Face features | MediaPipe face mesh and blendshapes, L2CS-Net, ViT (FER2013) | GPU, TensorRT |
 | Skeletons | YOLOX-L, RTMW-L 256x192 | GPU, TensorRT |
@@ -1014,7 +1029,7 @@ On the RTX 4090 and a Ryzen 9 7950X3D:
 
 - From the end of the user's speech to Lune's first audio: 0.72 to 0.86 s.
 - LLM: about 120 tokens/s; first token in 110 to 175 ms, first sentence in 180 to 330 ms.
-- Parakeet about 6 ms per utterance on TensorRT (39 ms and 3.4 GB on ONNX Runtime's CUDA provider), Kokoro about 100 ms per sentence, smart-turn about 35 ms.
+- Parakeet about 6 ms per utterance on TensorRT (39 ms and 3.4 GB on ONNX Runtime's CUDA provider), Kokoro about 100 ms per sentence, smart-turn about 35 ms. Phonon, measured on a Core Ultra 7 155H, plays a sentence's first audio after 60 to 70 ms.
 - GPU memory for the whole stack, with depth: 22.4 of 24.5 GB with Parakeet on TensorRT and the vision models on CUDA.
 - Vision: about 6 ms per frame for detection; with one face, its features take about 13 ms and the
   skeletons, run alongside, about 16 ms, so it still follows the camera at 24 to 30 fps.

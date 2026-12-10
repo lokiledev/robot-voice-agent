@@ -19,7 +19,7 @@ from rva_agent.history import History
 from rva_agent.people import PeopleTools
 from rva_agent.permission import ActionPermission
 from rva_agent.prompt import render_system_prompt
-from rva_agent.sentences import StageDirections, split_sentences
+from rva_agent.sentences import StageDirections, read_deliveries, split_sentences, untagged
 from rva_agent.tasks import TaskSupervisor
 from rva_agent.tools import TaskTools, ToolResult
 from rva_body_schemas.abc.client import BodyClient
@@ -35,6 +35,7 @@ from rva_schemas.dialogue import (
     NobodySeenSpeaking,
     RobotEventMessage,
     SeenSpeaking,
+    Sentence,
     Spoken,
     TextDelta,
     TextEnd,
@@ -463,7 +464,8 @@ class Agent:
             with _tracer.start_as_current_span("llm"):
                 async with (
                     aclosing(self._stream_text(text, tool_calls)) as chunks,
-                    aclosing(split_sentences(chunks)) as sentences,
+                    aclosing(split_sentences(chunks)) as texts,
+                    aclosing(read_deliveries(texts)) as sentences,
                 ):
                     spoken = await (
                         _silently(sentences) if muted else self._say(sentences, keep_going)
@@ -502,7 +504,7 @@ class Agent:
                 return called
             # Someone whose name was remembered without a word is still owed an answer: the
             # LLM now and then calls first, to speak after.
-            needs_reply = not "".join(text).strip() and any(
+            needs_reply = not untagged("".join(text)) and any(
                 call.name == "remember_person" for call in tool_calls
             )
             for call in tool_calls:
@@ -661,17 +663,21 @@ class Agent:
             interrupted=spoken.end != "finished",
         )
 
-    async def _say(self, sentences: AsyncIterator[str], keep_going: Callable[[], bool]) -> Spoken:
+    async def _say(
+        self, sentences: AsyncIterator[Sentence], keep_going: Callable[[], bool]
+    ) -> Spoken:
         spoken = await self._speech.say(sentences, keep_going)
         if spoken.text.strip():
             self._said_until = datetime.now(UTC)
         return spoken
 
     def _add_robot_message(self, message: AssistantMessage, *, interrupted: bool) -> None:
+        # The history keeps the delivery tags, for the LLM to go on writing them.
         self._history.append(message)
         # Interrupted in its first sentence, a reply has no words heard, but one was started.
-        if message.content.strip() or interrupted:
-            self._recorder.record(RobotLine(text=message.content, interrupted=interrupted))
+        said = untagged(message.content)
+        if said or interrupted:
+            self._recorder.record(RobotLine(text=said, interrupted=interrupted))
             self._replying = True
 
     def _is_stop_word(self, text: str) -> bool:
@@ -835,7 +841,7 @@ def _mentions(text: str, phrases: frozenset[str]) -> bool:
     return any(f" {_normalized(phrase)} " in padded for phrase in phrases)
 
 
-async def _silently(sentences: AsyncIterator[str]) -> Spoken:
+async def _silently(sentences: AsyncIterator[Sentence]) -> Spoken:
     """Consume the LLM's sentences without speaking them."""
     async for _ in sentences:
         pass
@@ -846,8 +852,8 @@ def _always() -> bool:
     return True
 
 
-async def _single(text: str) -> AsyncIterator[str]:
-    yield text
+async def _single(text: str) -> AsyncIterator[Sentence]:
+    yield Sentence(text=text, delivery="neutral")
 
 
 async def _no_events() -> AsyncIterator[Never]:

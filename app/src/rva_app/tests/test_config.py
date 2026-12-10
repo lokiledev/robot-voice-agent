@@ -15,6 +15,8 @@ from rva_schemas.profile import Admins
 from rva_schemas.sound import HeardDirection
 from rva_schemas.vision import CameraIntrinsics
 from rva_vision_faces.config import KeptFaces, RobotSource, SessionFaces
+from rva_voice_tts.kokoro import KokoroConfig, KokoroProsody
+from rva_voice_tts.phonon import PhononConfig
 
 _REPOSITORY = Path(__file__).parents[4]
 
@@ -46,15 +48,46 @@ def test_the_default_profile_keeps_its_data_outside_the_source_tree() -> None:
         config.admins,
         config.media_server.directory,
         config.observability.captures_dir,
-        config.tts.model_path,
-        config.tts.voices_path,
     ] == [
         Path("~/.config/robot-voice-agent/admins.yaml"),
         Path("~/.local/share/robot-voice-agent/mediamtx"),
         Path("~/Captures/robot-voice-agent"),
-        Path("~/.cache/robot-voice-agent/kokoro/kokoro-v1.0.onnx"),
-        Path("~/.cache/robot-voice-agent/kokoro/voices-v1.0.bin"),
     ]
+
+
+def test_the_synthesizer_is_picked_by_its_kind_and_a_profile_changes_its_voice() -> None:
+    default = RuntimeConfig.load(_REPOSITORY / "config" / "default").tts
+    sim = RuntimeConfig.load(_REPOSITORY / "config" / "reachy_mini_sim").tts
+
+    assert isinstance(default, PhononConfig)
+    assert (default.voice, sim.voice) == ("Hadley", "Micah")
+    assert sim == default.model_copy(update={"voice": "Micah"})
+
+
+def test_a_synthesizer_of_another_kind_replaces_the_profiles_whole(tmp_path: Path) -> None:
+    (tmp_path / "runtime.yaml").write_text(
+        f"extends: {_REPOSITORY / 'config' / 'default'}\n"
+        "tts:\n"
+        "  kind: kokoro\n"
+        "  model_path: ~/.cache/robot-voice-agent/kokoro/kokoro-v1.0.onnx\n"
+        "  voices_path: ~/.cache/robot-voice-agent/kokoro/voices-v1.0.bin\n"
+        "  voice: af_heart\n"
+        "  deliveries:\n"
+        "    neutral: {speed: 1.0, gain_db: 0.0}\n"
+        "    cheerful: {speed: 1.05, gain_db: 1.0}\n"
+        "    excited: {speed: 1.15, gain_db: 2.0}\n"
+        "    calm: {speed: 0.9, gain_db: -2.0}\n"
+        "    sad: {speed: 0.85, gain_db: -4.0}\n"
+        "  respellings: []\n"
+    )
+
+    tts = RuntimeConfig.load(tmp_path).tts
+
+    assert isinstance(tts, KokoroConfig)
+    assert (tts.voice, tts.deliveries.excited) == (
+        "af_heart",
+        KokoroProsody(speed=1.15, gain_db=2.0),
+    )
 
 
 def test_the_camera_intrinsics_are_found_next_to_the_profile_and_marked_assumed() -> None:

@@ -13,7 +13,7 @@ from opentelemetry import trace
 from rva_schemas.abc.recorder import Recorder
 from rva_schemas.abc.speech import SpeechRecognizer, SpeechSynthesizer
 from rva_schemas.audio import AudioClip
-from rva_schemas.dialogue import SpeechEnd, SpeechSpan, Spoken, UserUtterance
+from rva_schemas.dialogue import Sentence, SpeechEnd, SpeechSpan, Spoken, UserUtterance
 from rva_schemas.record import Measurement, RobotSentence, Sound
 from rva_voice_audio.devices import Speaker
 from rva_voice_audio.echo import RobotSpeech
@@ -120,6 +120,10 @@ class VoiceInput:
                     assert_never(other)
 
 
+type _Upcoming = tuple[Sentence, asyncio.Queue[AudioClip | None]]
+"""A sentence to say, and its clips as they are synthesized, `None` after the last."""
+
+
 class VoiceOutput:
     """`SpeechOutput` to a speaker: synthesizes the next sentence while the current one plays."""
 
@@ -130,7 +134,7 @@ class VoiceOutput:
         robot_speech: RobotSpeech,
         recorder: Recorder,
     ) -> None:
-        """Speak through `speaker`; each sentence is recorded as it starts, each clip once played."""
+        """Speak through `speaker`; each sentence is recorded as it starts, and once played."""
         self._speaker: Final = speaker
         self._synthesizer: Final = synthesizer
         self._robot_speech: Final = robot_speech
@@ -140,42 +144,29 @@ class VoiceOutput:
         """Cut off what the robot is saying; the current `say` returns what was heard."""
         self._speaker.interrupt()
 
-    async def say(self, sentences: AsyncIterator[str], keep_going: Callable[[], bool]) -> Spoken:
+    async def say(
+        self, sentences: AsyncIterator[Sentence], keep_going: Callable[[], bool]
+    ) -> Spoken:
         self._speaker.reset()
-        # A sentence counts as heard once its last clip has played; None marks that point.
-        clips = asyncio.Queue[tuple[str, AudioClip | None] | None](maxsize=4)
-        synthesizing = asyncio.create_task(self._synthesize(sentences, clips))
+        # One sentence waits while the one before plays, its clips coming as they are synthesized.
+        upcoming = asyncio.Queue[_Upcoming | None](maxsize=1)
+        synthesizing = asyncio.create_task(self._synthesize(sentences, upcoming))
         heard: list[str] = []
         end: SpeechEnd = "finished"
-        # Whether the next clip is the first of its sentence.
-        starting = True
         try:
-            with _tracer.start_as_current_span("speak") as span:
-                while (item := await clips.get()) is not None:
-                    sentence, clip = item
-                    if clip is None:
-                        heard.append(sentence)
-                        starting = True
-                        continue
-                    if not heard:
-                        span.add_event("first_audio")
-                    if starting:
-                        # Sentences are synthesized ahead: asked here, as each is about to play.
-                        if not keep_going():
-                            end = "cut_short"
-                            break
-                        self._recorder.record(RobotSentence(text=sentence))
-                        starting = False
-                    self._robot_speech.starts(sentence)
-                    played = await self._speaker.play(clip)
-                    if played:
-                        heard_part = AudioClip(
-                            samples=clip.samples[:played], sample_rate=clip.sample_rate
-                        )
-                        self._recorder.record(Sound(source="robot", clip=heard_part))
-                    if played < len(clip.samples):
+            with _tracer.start_as_current_span("speak"):
+                while (item := await upcoming.get()) is not None:
+                    sentence, clips = item
+                    # Sentences are synthesized ahead: asked here, as each is about to play.
+                    if not keep_going():
+                        end = "cut_short"
+                        break
+                    self._recorder.record(RobotSentence(text=sentence.text))
+                    self._robot_speech.starts(sentence.text)
+                    if not await self._play(clips, first=not heard):
                         end = "talked_over"
                         break
+                    heard.append(sentence.text)
         finally:
             self._robot_speech.stops()
             synthesizing.cancel()
@@ -183,13 +174,44 @@ class VoiceOutput:
                 await synthesizing
         return Spoken(text=" ".join(heard), end=end)
 
+    async def _play(self, clips: asyncio.Queue[AudioClip | None], *, first: bool) -> bool:
+        """Play a sentence's clips as they come, and record what was heard of it.
+
+        Args:
+            clips: The sentence's clips, `None` after the last.
+            first: Whether it is the reply's first sentence, whose first clip marks the span's
+                first audio.
+
+        Returns:
+            Whether it was heard to its end.
+        """
+        samples: list[npt.NDArray[np.float32]] = []
+        sample_rate = None
+        complete = False
+        while not self._speaker.interrupted:
+            clip = await clips.get()
+            if clip is None:
+                complete = True
+                break
+            if first and not samples:
+                trace.get_current_span().add_event("first_audio")
+            self._speaker.queue(clip)
+            samples.append(clip.samples)
+            sample_rate = clip.sample_rate
+        played = await self._speaker.drain()
+        if played:
+            assert sample_rate is not None, "samples played, so clips queued"
+            heard = AudioClip(samples=np.concatenate(samples)[:played], sample_rate=sample_rate)
+            self._recorder.record(Sound(source="robot", clip=heard))
+        return complete and played == sum(len(part) for part in samples)
+
     async def _synthesize(
-        self,
-        sentences: AsyncIterator[str],
-        clips: asyncio.Queue[tuple[str, AudioClip | None] | None],
+        self, sentences: AsyncIterator[Sentence], upcoming: asyncio.Queue[_Upcoming | None]
     ) -> None:
         async for sentence in sentences:
+            clips = asyncio.Queue[AudioClip | None]()
+            await upcoming.put((sentence, clips))
             async for clip in self._synthesizer.synthesize(sentence):
-                await clips.put((sentence, clip))
-            await clips.put((sentence, None))
-        await clips.put(None)
+                clips.put_nowait(clip)
+            clips.put_nowait(None)
+        await upcoming.put(None)

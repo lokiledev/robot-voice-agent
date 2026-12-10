@@ -6,11 +6,17 @@ from rva_agent.history import History
 from rva_agent.people import PeopleTools
 from rva_agent.permission import ActionPermission
 from rva_agent.prompt import render_system_prompt
-from rva_agent.sentences import StageDirections, split_sentences
+from rva_agent.sentences import StageDirections, read_deliveries, split_sentences, untagged
 from rva_agent.tasks import TaskSupervisor
 from rva_agent.tests.fakes import ADMINS, PROFILE, FakeVision, ListRecorder, person
 from rva_agent.tools import TaskTools
-from rva_schemas.dialogue import AssistantMessage, ToolCall, ToolResultMessage, UserMessage
+from rva_schemas.dialogue import (
+    AssistantMessage,
+    Sentence,
+    ToolCall,
+    ToolResultMessage,
+    UserMessage,
+)
 from rva_schemas.vision import BoundingBox, TrackedFace
 from rva_vla_mock.policies import TerminalPolicy
 from rva_vla_mock.runner import TaskRunner
@@ -30,6 +36,29 @@ async def test_split_sentences_across_chunks() -> None:
         "Want it?",
         "Ok",
     ]
+
+
+async def test_a_tag_sets_how_its_sentence_and_those_after_sound() -> None:
+    texts = _chunks(
+        "Oh no. [Sad] I'm sorry it broke. It was new.",
+        " [excited] But I have an idea! [laughs] [calm]",
+        " Let's try. Shall we [cheerful]?",
+    )
+
+    sentences = [s async for s in read_deliveries(split_sentences(texts))]
+
+    assert sentences == [
+        Sentence(text="Oh no.", delivery="neutral"),
+        Sentence(text="I'm sorry it broke.", delivery="sad"),
+        Sentence(text="It was new.", delivery="sad"),
+        Sentence(text="But I have an idea!", delivery="excited"),
+        Sentence(text="Let's try.", delivery="calm"),
+        Sentence(text="Shall we?", delivery="cheerful"),
+    ]
+
+
+def test_tags_are_not_said() -> None:
+    assert untagged("[excited] We won! [laughs] Again.") == "We won! Again."
 
 
 def test_stage_directions_are_taken_out_across_chunks() -> None:

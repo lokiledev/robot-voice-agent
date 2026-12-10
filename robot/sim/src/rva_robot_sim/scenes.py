@@ -27,6 +27,15 @@ class Prop(RVABaseModel):
     """Meters per unit of the model."""
 
 
+class Voices(RVABaseModel):
+    """A person's voice in each synthesizer the robot's profile may use, by that one's name."""
+
+    phonon: str
+    """A voice of Gradium's catalog, e.g. `Harper` or `Trevor`."""
+    kokoro: str
+    """e.g. `af_bella` or `am_michael`."""
+
+
 class Person(RVABaseModel):
     """One of a scene's people: who they are and where they stand at the start."""
 
@@ -35,8 +44,8 @@ class Person(RVABaseModel):
     avatar: str
     """A Rocketbox avatar, by its directory under `Assets/Avatars`, e.g. `Adults/Female_Adult_01`
     to `17`, `Adults/Male_Adult_01` to `21`."""
-    voice: str
-    """Kokoro's voice for what they say, e.g. `af_bella` or `am_michael`."""
+    voices: Voices
+    """What they say sounds like, in the synthesizer of the robot's profile."""
     position: tuple[float, float]
     """Where they stand on the floor, in meters, in the robot's frame: it faces +x, +y is its
     left."""
@@ -118,7 +127,7 @@ def two_by_the_table() -> Scene:
             Person(
                 name="mia",
                 avatar="Adults/Female_Adult_01",
-                voice="af_bella",
+                voices=Voices(phonon="Harper", kokoro="af_bella"),
                 position=(1.1, 0.0),
                 turned_deg=0.0,
                 carries=None,
@@ -126,7 +135,7 @@ def two_by_the_table() -> Scene:
             Person(
                 name="ben",
                 avatar="Adults/Male_Adult_04",
-                voice="am_michael",
+                voices=Voices(phonon="Trevor", kokoro="am_michael"),
                 position=(0.8, -0.65),
                 turned_deg=0.0,
                 carries=None,
@@ -159,7 +168,7 @@ def at_the_front_desk() -> Scene:
             Person(
                 name="mia",
                 avatar="Adults/Female_Adult_01",
-                voice="af_bella",
+                voices=Voices(phonon="Harper", kokoro="af_bella"),
                 position=(1.2, 0.3),
                 turned_deg=60.0,
                 carries=None,
@@ -167,7 +176,7 @@ def at_the_front_desk() -> Scene:
             Person(
                 name="ben",
                 avatar="Adults/Male_Adult_04",
-                voice="am_michael",
+                voices=Voices(phonon="Trevor", kokoro="am_michael"),
                 position=(1.2, -0.2),
                 turned_deg=-60.0,
                 carries=None,
@@ -175,7 +184,7 @@ def at_the_front_desk() -> Scene:
             Person(
                 name="cleo",
                 avatar="Adults/Female_Adult_05",
-                voice="bf_emma",
+                voices=Voices(phonon="Imogen", kokoro="bf_emma"),
                 position=(1.24, -3.6),
                 # Facing the robot's left, along +y.
                 turned_deg=-19.0,

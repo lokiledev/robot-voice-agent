@@ -7,8 +7,10 @@ from uuid import NAMESPACE_URL, UUID, uuid5
 
 from rva_pydantic import RVABaseModel
 from rva_schemas.dialogue import (
+    Delivery,
     LlmOutput,
     Message,
+    Sentence,
     SpeechEnd,
     Spoken,
     ToolSpec,
@@ -100,13 +102,17 @@ class RecordingSpeech:
     def __init__(self, interrupt_after: int | None) -> None:
         self._interrupt_after: Final = interrupt_after
         self.said: Final[list[str]] = []
+        self.deliveries: Final[list[Delivery]] = []
+        """How each sentence said sounded."""
         self.interruptions = 0
         self.after_sentence: Callable[[str], None] | None = None
         """Called once each sentence is said, e.g. for the listener to turn away then."""
         self._changed: Final = asyncio.Condition()
 
-    async def say(self, sentences: AsyncIterator[str], keep_going: Callable[[], bool]) -> Spoken:
-        heard: list[str] = []
+    async def say(
+        self, sentences: AsyncIterator[Sentence], keep_going: Callable[[], bool]
+    ) -> Spoken:
+        heard: list[Sentence] = []
         end: SpeechEnd = "finished"
         async for sentence in sentences:
             if not keep_going():
@@ -114,14 +120,15 @@ class RecordingSpeech:
                 break
             heard.append(sentence)
             if self.after_sentence is not None:
-                self.after_sentence(sentence)
+                self.after_sentence(sentence.text)
             if len(heard) == self._interrupt_after:
                 end = "talked_over"
                 break
         async with self._changed:
-            self.said.extend(heard)
+            self.said.extend(sentence.text for sentence in heard)
+            self.deliveries.extend(sentence.delivery for sentence in heard)
             self._changed.notify_all()
-        return Spoken(text=" ".join(heard), end=end)
+        return Spoken(text=" ".join(sentence.text for sentence in heard), end=end)
 
     def interrupt(self) -> None:
         self.interruptions += 1

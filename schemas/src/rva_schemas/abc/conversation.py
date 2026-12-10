@@ -1,7 +1,7 @@
 from collections.abc import AsyncIterator, Callable
 from typing import Protocol
 
-from rva_schemas.dialogue import Spoken, UserUtterance
+from rva_schemas.dialogue import Sentence, Spoken, UserUtterance
 
 
 class UserInput(Protocol):
@@ -15,7 +15,9 @@ class UserInput(Protocol):
 class SpeechOutput(Protocol):
     """How the agent talks to the user: speech synthesis, or a terminal in text mode."""
 
-    async def say(self, sentences: AsyncIterator[str], keep_going: Callable[[], bool]) -> Spoken:
+    async def say(
+        self, sentences: AsyncIterator[Sentence], keep_going: Callable[[], bool]
+    ) -> Spoken:
         """Speak sentences as they arrive and return once done or cut off.
 
         When the user talks over the robot, playback stops, `sentences` is no longer consumed, and

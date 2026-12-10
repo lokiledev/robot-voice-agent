@@ -1,6 +1,6 @@
 import pytest
 
-from rva_voice_tts.kokoro import Respelling, respell
+from rva_voice_tts.respell import Respelling, respell
 
 REACHY = (Respelling(written="Reachy", spoken="Reechy"),)
 

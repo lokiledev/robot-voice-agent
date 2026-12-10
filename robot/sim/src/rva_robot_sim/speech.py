@@ -23,6 +23,7 @@ from rva_pydantic import RVABaseModel
 from rva_robot_sim.skinning import Floats
 from rva_schemas.abc.speech import SpeechSynthesizer
 from rva_schemas.audio import AudioClip
+from rva_schemas.dialogue import Sentence
 
 _LOUDNESS_HOP_S: Final = 0.01
 """How long each step of a line's loudness covers."""
@@ -54,7 +55,7 @@ class SpeechConfig(RVABaseModel):
     directory: Path
     """Where the people's lines are kept once synthesized; `~` is expanded."""
     sample_rate: int
-    """Of the room's sound, and so of the synthesized lines: Kokoro's, 24000."""
+    """Of the room's sound, and so of the synthesized lines: Phonon's and Kokoro's, 24000."""
     room: str
     """Where the scripted lines and the live voice are played: the `rva_sim_room` PipeWire sink of
     config/pipewire/61-rva-sim-room.conf, whose monitor the agent listens to as its microphone."""
@@ -152,11 +153,10 @@ async def bake(
         path = _path(directory, voice, text)
         if not await asyncio.to_thread(path.exists):
             logger.info("Synthesizing {!r} in {}'s voice", text, voice)
-            clips = [clip async for clip in synthesizer(voice).synthesize(text)]
-            rates = {clip.sample_rate for clip in clips}
-            assert len(rates) == 1, f"one sample rate, not {rates}"
-            samples = np.concatenate([clip.samples for clip in clips])
-            await asyncio.to_thread(_keep, path, samples, rates.pop())
+            voiced = synthesizer(voice)
+            line = Sentence(text=text, delivery="neutral")
+            samples = np.concatenate([clip.samples async for clip in voiced.synthesize(line)])
+            await asyncio.to_thread(_keep, path, samples, voiced.sample_rate)
         spoken[text] = await asyncio.to_thread(_load, path)
     return spoken
 

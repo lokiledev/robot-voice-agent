@@ -128,7 +128,7 @@ what exists and why.
 - **The simulated people walk only where their clips take them.** In `greeting` they idle, talk
   with gestures and listen, blinking, skinned in numpy and shown by Nyx through a patch
   ([AVATAR_ANIMATION.md](AVATAR_ANIMATION.md)). Mia says her lines at their times, gesturing,
-  synthesized once by Kokoro and played into the `rva_sim_room` PipeWire sink the agent listens
+  synthesized once by the profile's synthesizer and played into the `rva_sim_room` PipeWire sink the agent listens
   to, her mouth opening as loud as the line is: one viseme, `AA_VI_10_aa`, not the shapes of the
   sounds yet. In `greeting_as_mia` or `greeting_as_ben` the real microphone speaks for one of
   them instead, the mouth following its level, with no gesture. In `newcomer` Mia and Ben turn
@@ -226,7 +226,7 @@ by a failure seen, unless said.
   "(waves)" or "[nods]", which other models write. With the greeting naming an animation the
   robot has, the log tells whether any are still written.
 - **English is in the code**: the lines said without the LLM ("Stopping.", "Okay.", "I can talk
-  again."), Parakeet's English model, Kokoro's `en-us`, and a sentence splitter that knows no
+  again."), Parakeet's English model, the synthesizers' English voices, and a sentence splitter that knows no
   Chinese or Japanese punctuation, so such a reply is said only once whole.
 - **A stop word is the whole utterance or nothing**: "please stop" goes to the LLM. It also
   waits for the turn under way to end, the name check included, before the body stops.
@@ -250,9 +250,14 @@ by a failure seen, unless said.
 - **Speech is timed when it is processed**, not when it was captured, and the voice activity
   and end-of-turn models run in the event loop: on a slower machine the frames queue up and the
   times drift from the camera's and the array's, which are matched within 0.2 s.
-- **16 kHz, 512 samples and Kokoro's 24 kHz are opened as they are** on the device: Thor needs
-  an ALSA plug outside the repository for it. Resample in the microphone and take the rate from
-  the synthesizer.
+- **16 kHz, 512 samples and the synthesizer's 24 kHz are opened as they are** on the device: Thor
+  needs an ALSA plug outside the repository for it. Resample in the microphone and the speaker.
+- **A delivery changes only the pace and the loudness.** Neither synthesizer takes an emotion, and
+  a Phonon voice sounds the same in every sentence, so excited and sad differ less than a person's
+  would. Gradium's API designs voices from a description and clones them from a recording: an
+  excited and a sad variant of the robot's voice, one per delivery, would change its timbre too.
+  That needs a Gradium account, so it was left out. How often Qwen writes the tags, and whether
+  they fit, is not measured yet: the log shows the tags it writes that are not deliveries.
 
 ### Perception
 

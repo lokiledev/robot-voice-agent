@@ -16,6 +16,7 @@ from loguru import logger
 
 from rva_app.config import RuntimeConfig
 from rva_app.ready import notify_ready
+from rva_app.tts import SpeechSynthesisConfig, synthesizer
 from rva_pydantic import load_yaml
 from rva_robot_sim.actor import cast
 from rva_robot_sim.animation_assets import ClipName
@@ -27,12 +28,15 @@ from rva_robot_sim.interior import install_model
 from rva_robot_sim.room import Room
 from rva_robot_sim.scenarios import SCENARIOS, Scenario, describe
 from rva_robot_sim.scene import ReachyMiniScene
+from rva_robot_sim.scenes import Voices
 from rva_robot_sim.serve import serve
 from rva_robot_sim.speech import LiveMouth, ScriptedMouth, SpeechConfig, bake
 from rva_robot_sim.stage import SimStage
 from rva_robot_sim.steps import Play, Say
+from rva_schemas.abc.speech import SpeechSynthesizer
 from rva_schemas.audio import AudioClip
-from rva_voice_tts.kokoro import KokoroConfig, KokoroSynthesizer
+from rva_voice_tts.kokoro import KokoroConfig
+from rva_voice_tts.phonon import PhononConfig
 
 app = cyclopts.App(
     name="lune-sim",
@@ -60,11 +64,11 @@ def main(
     sound sink the agent listens to, and out of the loudspeaker; a live one speaks with the
     microphone's voice, relayed into the room. The robot's description, the people's avatars and their clips are downloaded on first
     use, the avatars and clips baked with Blender, and the lines synthesized with the robot's
-    Kokoro, in each person's voice: the first start of a scenario is slow, and the simulation
+    synthesizer, in each person's voice: the first start of a scenario is slow, and the simulation
     only starts once all of it is ready.
 
     Args:
-        profile: Robot profile directory, with `sim.yaml`, and `runtime.yaml` for Kokoro.
+        profile: Robot profile directory, with `sim.yaml`, and `runtime.yaml` for its synthesizer.
         scenario: What happens around the robot, a function of `scenarios.py`, instead of
             `sim.yaml`'s.
         viewer: Open Genesis' viewer, to watch the robot from outside.
@@ -134,27 +138,49 @@ def main(
 
 
 async def _bake(
-    scenario: Scenario, acts: tuple[Say | Play, ...], speech: SpeechConfig, tts: KokoroConfig
+    scenario: Scenario,
+    acts: tuple[Say | Play, ...],
+    speech: SpeechConfig,
+    tts: SpeechSynthesisConfig,
 ) -> dict[tuple[str, str], AudioClip]:
-    """Each line of the script, by who says it and its text, synthesized by the robot's Kokoro.
+    """Each line of the script, by who says it and its text, synthesized by the robot's synthesizer.
 
     In each person's voice, and only if new. Kept apart by the settings that change how they
     sound, so changing one synthesizes them anew.
     """
-    settings = tts.model_dump_json(include={"model_path", "speed", "respellings"})
-    directory = speech.directory / f"kokoro-{hashlib.sha256(settings.encode()).hexdigest()[:12]}"
+    match tts:
+        case PhononConfig():
+            settings = tts.model_dump_json(include={"model", "quant", "respellings"})
+        case KokoroConfig():
+            settings = tts.model_dump_json(include={"model_path", "respellings"})
+        case _:
+            assert_never(tts)
+    neutral = tts.deliveries.neutral.model_dump_json()
+    digest = hashlib.sha256(f"{settings}{neutral}".encode()).hexdigest()[:12]
+    directory = speech.directory / f"{tts.kind}-{digest}"
 
     # One model per voice, loaded only if a line in it is missing.
     @functools.cache
-    def synthesizer(voice: str) -> KokoroSynthesizer:
-        return KokoroSynthesizer(tts.model_copy(update={"voice": voice}))
+    def voiced(voice: str) -> SpeechSynthesizer:
+        return synthesizer(tts.model_copy(update={"voice": voice}))
 
     spoken: dict[tuple[str, str], AudioClip] = {}
     for person in scenario.scene.people:
         texts = [act.text for act in acts if isinstance(act, Say) and act.who == person.name]
-        baked = await bake(texts, person.voice, synthesizer, directory)
+        baked = await bake(texts, _voice(person.voices, tts), voiced, directory)
         spoken.update({(person.name, text): clip for text, clip in baked.items()})
     return spoken
+
+
+def _voice(voices: Voices, tts: SpeechSynthesisConfig) -> str:
+    """Of `voices`, the one `tts`'s synthesizer has."""
+    match tts:
+        case PhononConfig():
+            return voices.phonon
+        case KokoroConfig():
+            return voices.kokoro
+        case _:
+            assert_never(tts)
 
 
 def _clips(acts: tuple[Say | Play, ...], who: str) -> list[ClipName]:

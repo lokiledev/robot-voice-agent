@@ -75,7 +75,7 @@ and their skin, adds the mouth's shape, and writes the vertices. About 0.5 ms a 
 of 33 ms. The patch for Nyx loads with the scene; the rasterizer needs none.
 
 **A talking mouth.** Built: a scene's people are scripted or live. A scripted person has a
-Kokoro voice and lines, each said at a time of the simulation. `lune-sim` synthesizes them before
+voice of each synthesizer and lines, each said at a time of the simulation. `lune-sim` synthesizes them before
 it starts, kept under `speech.directory` by voice and text (`rva_robot_sim.speech`), and plays
 them as they come due (`rva_robot_sim.room`) into `speech.room`, the `rva_sim_room` PipeWire sink
 of `config/pipewire/61-rva-sim-room.conf`, and out of `speech.loudspeaker` for whoever watches.
@@ -84,7 +84,7 @@ the sink in the same audio callback that reads it. The agent listens to the sink
 its microphone, which is recorded as any other. The weight of `AA_VI_10_aa` follows the line's
 loudness, in steps of 10 ms, or the microphone's level between `speech.live_mouth`'s bounds, in
 blocks of 10 ms; the visemes of the sounds are next: kokoro-onnx's `create_timed` may give their
-timings, else a forced aligner or an audio-to-viseme model, which a live voice would need.
+timings with Kokoro, else a forced aligner or an audio-to-viseme model, which a live voice would need.
 
 **Told what to do by a scenario first.** Built: a scene (`rva_robot_sim.scenes`) places the
 table and the people, each with a name and a voice; a scenario (`rva_robot_sim.scenarios`),

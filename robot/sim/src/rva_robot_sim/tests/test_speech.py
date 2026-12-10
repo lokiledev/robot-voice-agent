@@ -8,6 +8,7 @@ from pydantic import ValidationError
 from rva_robot_sim.speech import LiveMouth, LiveMouthConfig, ScriptedMouth, SpokenLine, bake
 from rva_schemas.abc.speech import SpeechSynthesizer
 from rva_schemas.audio import AudioClip
+from rva_schemas.dialogue import Sentence
 
 
 class _Synthesizer:
@@ -17,11 +18,15 @@ class _Synthesizer:
         self._voice = voice
         self._said = said
 
-    async def synthesize(self, text: str) -> AsyncGenerator[AudioClip]:
-        self._said.append((self._voice, text))
+    @property
+    def sample_rate(self) -> int:
+        return 1000
+
+    async def synthesize(self, sentence: Sentence) -> AsyncGenerator[AudioClip]:
+        self._said.append((self._voice, sentence.text))
         for _ in range(2):
-            samples = np.full(len(text) * 100, 0.25, np.float32)
-            yield AudioClip(samples=samples, sample_rate=1000)
+            samples = np.full(len(sentence.text) * 100, 0.25, np.float32)
+            yield AudioClip(samples=samples, sample_rate=self.sample_rate)
 
 
 def _refuse(voice: str) -> SpeechSynthesizer:

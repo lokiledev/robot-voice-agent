@@ -89,5 +89,6 @@ audio:
   input_device: rva_sim_room.monitor
 
 tts:
-  # A young man's voice; am_puck, am_liam and am_echo are others.
-  voice: am_fenrir
+  # A young man's voice, "buoyant and high in energy, with a playful lift at the ends of
+  # phrases"; Trevor and Alfie are others.
+  voice: Micah

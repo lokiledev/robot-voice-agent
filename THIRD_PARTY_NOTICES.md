@@ -13,7 +13,8 @@ the terms they come under.
 | Parakeet TDT 0.6B v2 | Speech recognition | NVIDIA; ONNX export by Ilya Stupakov (onnx-asr) | `istupakov/parakeet-tdt-0.6b-v2-onnx` | CC-BY-4.0 |
 | Silero VAD v6.2 | Voice activity detection | Silero Team; ONNX by Ilya Stupakov | `istupakov/silero-vad-onnx` | MIT |
 | smart-turn v3 | End of turn detection | Pipecat (Daily) | `pipecat-ai/smart-turn-v3` | BSD-2-Clause |
-| Kokoro-82M v1.0 | Speech synthesis | hexgrad; ONNX export and voices by thewh1teagle (kokoro-onnx) | kokoro-onnx GitHub releases | Apache-2.0 |
+| Phonon 31m, English, and its voices | Speech synthesis | Gradium | `gradium/phonon-31m-en`, `gradium/phonon-voices` | Apache-2.0 |
+| Kokoro-82M v1.0 | Speech synthesis, if chosen | hexgrad; ONNX export and voices by thewh1teagle (kokoro-onnx) | kokoro-onnx GitHub releases | Apache-2.0 |
 | YuNet 2023mar | Face detection | Shiqi Yu, Wei Wu et al., OpenCV Zoo | `opencv/face_detection_yunet` | MIT |
 | SFace 2021dec | Face recognition | Yaoyao Zhong, Weihong Deng et al., OpenCV Zoo | `opencv/face_recognition_sface` | Apache-2.0 |
 
@@ -61,7 +62,7 @@ Packages the agent runs with, by license (`uv export --no-dev` lists them with t
   (see below), fastapi, filelock, h11, jiter, kokoro-onnx, loguru, markdown-it-py, mdurl, onnx-asr,
   onnxruntime-gpu, pydantic, pydantic_core, PyYAML, rich, rich-rst, sounddevice, truststore,
   typing-inspection
-- **MIT OR Apache-2.0:** rerun-sdk, sniffio
+- **MIT OR Apache-2.0:** ptts (Gradium's runtime for Phonon), rerun-sdk, sniffio
 - **MIT-0:** cffi
 - **MIT-CMU:** pillow
 - **BSD-2-Clause:** Pygments
@@ -91,7 +92,8 @@ for hypothesis.
 
 ### GPL components of speech synthesis
 
-kokoro-onnx turns text into phonemes with phonemizer and espeak-ng, both GPL-3.0-or-later, which
-run in the agent's process. They are not part of this repository and are installed from PyPI like
-any other dependency. Anyone who distributes an installed copy of the agent, for example a
+kokoro-onnx turns text into phonemes with phonemizer and espeak-ng, both GPL-3.0-or-later. Phonon
+does not use them, but they stay installed so that a profile can choose Kokoro, and then run in
+the agent's process. They are not part of this repository and are installed from PyPI like any
+other dependency. Anyone who distributes an installed copy of the agent, for example a
 container image, distributes them too and has to follow the GPL for them.

@@ -7,6 +7,7 @@ from pydantic import Field, JsonValue, TypeAdapter, model_validator
 
 from rva_agent.config import AgentConfig
 from rva_app.doa import DoaConfig, RobotDoaConfig
+from rva_app.tts import SpeechSynthesisConfig
 from rva_attention.config import VisualAttentionConfig
 from rva_body_client.client import HttpBodyClientConfig
 from rva_interaction.config import InteractionConfig
@@ -27,7 +28,6 @@ from rva_vision_viewer.stream import VideoStreamConfig
 from rva_vla_client.client import HttpVlaClientConfig
 from rva_voice_asr.parakeet import ParakeetConfig
 from rva_voice_audio.config import AudioConfig
-from rva_voice_tts.kokoro import KokoroConfig
 
 _EXTENDS: Final = "extends"
 """The key of a `runtime.yaml` that names the directory of the profile it is laid over, relative
@@ -72,7 +72,7 @@ class RuntimeConfig(RVABaseModel):
     """`lune head`, which drives the robot's head to the poses it is sent; `None` without one."""
     audio: AudioConfig
     asr: ParakeetConfig
-    tts: KokoroConfig
+    tts: SpeechSynthesisConfig
     vision: FaceVisionConfig
     attention: VisualAttentionConfig
     """Which face or hand in view to attend to, from what the camera sees."""

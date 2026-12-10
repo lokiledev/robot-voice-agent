@@ -121,6 +121,39 @@ async def test_answers_a_question() -> None:
     ]
 
 
+async def test_says_each_sentence_as_its_tag_asks_and_keeps_the_tags_for_the_llm() -> None:
+    llm = ScriptedLanguageModel(
+        [
+            [TextDelta(text="[excited] You did it! [ca"), TextDelta(text="lm] Now rest a moment.")],
+            [TextDelta(text="Sure.")],
+        ]
+    )
+    user, speech, recorder = QueueUserInput(), RecordingSpeech(interrupt_after=None), ListRecorder()
+    user.say("I finished the marathon.")
+    agent = _agent(
+        llm,
+        TaskRunner(TerminalPolicy(asyncio.Queue(), fallback=None)),
+        user,
+        speech,
+        recorder,
+        None,
+        None,
+    )
+    running = asyncio.create_task(agent.run())
+    await speech.wait_for("Now rest a moment.")
+    user.say("Thanks.")
+    user.leave()
+    await running
+
+    assert speech.said == ["You did it!", "Now rest a moment.", "Sure."]
+    assert speech.deliveries == ["excited", "calm", "neutral"]
+    assert RobotLine(text="You did it! Now rest a moment.", interrupted=False) in recorder.entries
+    assert (
+        AssistantMessage(content="[excited] You did it! [calm] Now rest a moment.", tool_calls=())
+        in llm.requests[1]
+    )
+
+
 async def test_a_robot_without_legs_or_vla_has_only_gestures_and_its_gaze() -> None:
     capabilities = PROFILE.capabilities.model_copy(update={"skills": (), "walks": False})
     llm = ScriptedLanguageModel([[START_PICK_CUP], [TextDelta(text="I can't, no arms.")]])

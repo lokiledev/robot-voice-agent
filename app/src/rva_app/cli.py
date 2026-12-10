@@ -19,7 +19,7 @@ from loguru import logger
 
 from rva_agent.agent import Agent
 from rva_agent.prompt import render_system_prompt
-from rva_agent.sentences import split_sentences
+from rva_agent.sentences import read_deliveries, split_sentences
 from rva_agent.tools import TaskTools
 from rva_app.config import RuntimeConfig, load_admins
 from rva_app.doa import open_sound_directions
@@ -281,11 +281,14 @@ def doa(*, profile: ProfileDir = _DEFAULT_PROFILE, open_rerun: bool = False) -> 
 
 @app.command
 def say(*, profile: ProfileDir = _DEFAULT_PROFILE, voice: str | None = None) -> None:
-    """Speak each line typed, sentence by sentence.
+    """Speak each line typed, sentence by sentence, with the deliveries its tags set.
+
+    "[excited] We won! [sad] Then it rained." says each sentence as the LLM would have it.
 
     Args:
         profile: Robot profile directory.
-        voice: Kokoro voice to try instead of the profile's, e.g. af_heart or bf_emma.
+        voice: Voice to try instead of the profile's, of its synthesizer: e.g. Hadley or Micah
+            for Phonon, af_heart or bf_emma for Kokoro.
     """
     asyncio.run(_say(profile, voice))
 
@@ -729,7 +732,7 @@ async def _say(profile_dir: Path, voice_name: str | None) -> None:
         write("Type sentences to hear them. Ctrl+D to stop.\n")
         async for line in read_lines():
             started = time.perf_counter()
-            spoken = await voice.say(split_sentences(_one(line)), lambda: True)
+            spoken = await voice.say(read_deliveries(split_sentences(_one(line))), lambda: True)
             write(f"[{(time.perf_counter() - started):.1f} s] {spoken.text}\n")
 
 

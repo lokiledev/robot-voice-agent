@@ -7,6 +7,8 @@ import numpy as np
 import numpy.typing as npt
 import pytest
 
+from rva_schemas.audio import AudioClip
+from rva_schemas.dialogue import Sentence
 from rva_schemas.record import Record
 from rva_voice_asr.parakeet import ParakeetConfig, ParakeetRecognizer
 from rva_voice_audio.config import EndpointConfig
@@ -15,9 +17,10 @@ from rva_voice_audio.endpoint import Endpointer
 from rva_voice_audio.turn import SmartTurn
 from rva_voice_audio.vad import SileroVad
 from rva_voice_audio.voice import VoiceInput
-from rva_voice_tts.kokoro import KokoroConfig, KokoroSynthesizer
+from rva_voice_tts.deliveries import Deliveries
+from rva_voice_tts.phonon import PhononConfig, PhononProsody, PhononSynthesizer
 
-KOKORO = Path("~/.cache/robot-voice-agent/kokoro")
+NEUTRAL = PhononProsody(duration_delta=0.0, gain_db=0.0)
 ENDPOINT = EndpointConfig(
     speech_threshold=0.5,
     silence_threshold=0.35,
@@ -48,16 +51,24 @@ async def _frames(audio: npt.NDArray[np.float32]) -> AsyncGenerator[npt.NDArray[
 # The first run builds Parakeet's TensorRT engines, in about a minute.
 @pytest.mark.timeout(180)
 async def test_synthesized_request_is_heard_back() -> None:
-    tts = KokoroSynthesizer(
-        KokoroConfig(
-            model_path=KOKORO / "kokoro-v1.0.onnx",
-            voices_path=KOKORO / "voices-v1.0.bin",
-            voice="am_michael",
-            speed=1.0,
+    tts = PhononSynthesizer(
+        PhononConfig(
+            model="hf://gradium/phonon-31m-en@92741c5b07d085ff840e26fea8ce43110b87852f",
+            language="en",
+            quant="q8_0",
+            threads=4,
+            voice="Trevor",
+            deliveries=Deliveries(
+                neutral=NEUTRAL, cheerful=NEUTRAL, excited=NEUTRAL, calm=NEUTRAL, sad=NEUTRAL
+            ),
             respellings=(),
         )
     )
-    (clip,) = [clip async for clip in tts.synthesize("Please put the red cup on the shelf.")]
+    request = Sentence(text="Please put the red cup on the shelf.", delivery="neutral")
+    clips = [clip async for clip in tts.synthesize(request)]
+    clip = AudioClip(
+        samples=np.concatenate([clip.samples for clip in clips]), sample_rate=tts.sample_rate
+    )
     at_16k = np.interp(
         np.arange(int(clip.duration * 16000)) / 16000,
         np.arange(len(clip.samples)) / clip.sample_rate,
