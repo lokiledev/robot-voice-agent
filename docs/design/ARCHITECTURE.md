@@ -971,7 +971,7 @@ flowchart BT
 | `rva-robot-kinematics` | Reachy Mini's head kinematics: the body's yaw and the Stewart motors' angles for a head pose |
 | `rva-app` | Command line, runtime configuration, wiring |
 
-[AGENTS.md](../AGENTS.md) lists the conventions the code follows.
+`AGENTS.md` lists the conventions the code follows.
 
 ## Models
 

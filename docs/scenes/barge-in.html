@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="scene" content="960 540 12 15">
+<title>Talking over Lune</title>
+<link rel="stylesheet" href="scene.css">
+</head>
+<body>
+<svg viewBox="0 0 960 540" id="stage">
+  <text class="title" x="40" y="46">Talking over Lune</text>
+
+  <!-- What Lune says. -->
+  <rect x="40" y="70" width="540" height="230" rx="12" class="box"/>
+  <text class="muted" x="62" y="100" font-size="14">Lune's reply, spoken sentence by sentence</text>
+  <g id="reply"></g>
+
+  <!-- The history. -->
+  <rect x="610" y="70" width="310" height="230" rx="12" class="box"/>
+  <text class="muted" x="632" y="100" font-size="14">What the history keeps</text>
+  <g id="history"></g>
+
+  <!-- The microphone while Lune talks. -->
+  <rect x="40" y="326" width="880" height="170" rx="12" class="box"/>
+  <text class="muted" x="62" y="356" font-size="14">Speech probability of the microphone</text>
+  <g id="meter"></g>
+  <g id="verdict" opacity="0">
+    <rect x="690" y="372" width="208" height="96" rx="10" fill="#1b2d58" stroke="#fb923c" stroke-width="2"/>
+    <text x="794" y="402" text-anchor="middle" font-size="16" font-weight="700" fill="#fb923c">Barge-in</text>
+    <text x="794" y="426" text-anchor="middle" font-size="13">The speaker stops.</text>
+    <text x="794" y="446" text-anchor="middle" font-size="13">Lune listens.</text>
+  </g>
+  <text id="you" x="62" y="520" font-size="17" font-style="italic" fill="#5ec8e4" opacity="0">You: "Wait, make it a short one."</text>
+</svg>
+<script src="scene.js"></script>
+<script>
+const { make, el, clamp, seg, ease } = Scene;
+
+const WORDS = [
+  ["Sure,", "I", "can", "tell", "you", "a", "story."],
+  ["Once", "upon", "a", "time", "a", "robot", "lived", "on", "a", "desk."],
+  ["Every", "morning", "it", "looked", "out", "at", "the", "lab."],
+];
+const WORD_S = 0.28;          // seconds per word, as read aloud
+const INTERRUPT = 4.7;        // you start talking
+const CONFIRM = 0.4;          // speech must be this long, and clearer, to stop Lune
+const STOP = INTERRUPT + CONFIRM;
+const START = 0.8;            // Lune starts speaking
+
+// One line per sentence, the browser spaces the words; each word has the time it is said.
+const reply = el("reply");
+const words = [];
+let index = 0;
+WORDS.forEach((sentence, row) => {
+  const line = make("text", { x: 62, y: 134 + row * 52, "font-size": 20 }, reply);
+  sentence.forEach((word, i) => {
+    const node = make("tspan", {}, line);
+    node.textContent = i < sentence.length - 1 ? `${word} ` : word;
+    words.push({ node, word, from: START + index * WORD_S, sentence: row });
+    index++;
+  });
+});
+
+// The history: the heard part of the reply, then why it stopped.
+const history = el("history");
+const historyLines = [0, 1, 2].map((i) => make("text", { x: 632, y: 134 + i * 26, "font-size": 15 }, history));
+const note = make("text", { x: 632, y: 232, "font-size": 13, fill: "#fb923c", opacity: 0 }, history);
+note.textContent = "(interrupted)";
+const dropped = make("text", { x: 632, y: 264, "font-size": 13, class: "muted", opacity: 0 }, history);
+dropped.textContent = "The rest is never said, nor kept.";
+
+// The meter.
+const meter = el("meter");
+const MX = 62, MY = 372, MW = 470, MH = 100;
+make("rect", { x: MX, y: MY, width: MW, height: MH, fill: "#0b1430", stroke: "#2b3d6e" }, meter);
+const yOf = (p) => MY + MH - p * MH;
+make("line", { x1: MX, x2: MX + MW, y1: yOf(0.8), y2: yOf(0.8), stroke: "#fb923c", "stroke-dasharray": "5 4" }, meter);
+make("text", { x: MX + MW + 8, y: yOf(0.8) + 4, "font-size": 12, fill: "#fb923c" }, meter).textContent = "0.8 while Lune talks";
+make("line", { x1: MX, x2: MX + MW, y1: yOf(0.5), y2: yOf(0.5), stroke: "#4a5d94", "stroke-dasharray": "2 4" }, meter);
+make("text", { x: MX + MW + 8, y: yOf(0.5) + 4, "font-size": 12, class: "muted" }, meter).textContent = "0.5 when it is quiet";
+const trace = make("polyline", { fill: "none", stroke: "#5ec8e4", "stroke-width": 2.5 }, meter);
+const hold = make("rect", { x: 0, y: MY, width: 0, height: MH, fill: "#fb923c", opacity: 0.18 }, meter);
+
+// The probability over the seconds: noise, then you.
+const SPAN = 12;
+const probability = (s) => {
+  const noise = 0.08 + 0.05 * Math.sin(s * 9) * Math.sin(s * 3.1);
+  const cough = 0.55 * Math.exp(-Math.pow((s - 2.6) / 0.12, 2)); // a short noise that is not speech
+  const voice = s >= INTERRUPT ? 0.93 - 0.06 * Math.abs(Math.sin((s - INTERRUPT) * 11)) : 0;
+  return clamp(noise + cough + voice);
+};
+
+Scene.run(12, (t) => {
+  const stopped = t >= STOP;
+  words.forEach((w) => {
+    const spoken = w.from + WORD_S <= Math.min(t, STOP);
+    const speaking = t >= w.from && t < w.from + WORD_S && !stopped;
+    w.node.setAttribute("fill", speaking ? "#e4c25e" : spoken ? "#e8edf7" : stopped ? "#4a5d94" : "#8d9bb8");
+    w.node.setAttribute("text-decoration", stopped && !spoken ? "line-through" : "none");
+    w.node.setAttribute("font-weight", speaking ? 700 : 400);
+  });
+
+  // What was heard, so far.
+  const heard = words.filter((w) => w.from + WORD_S <= Math.min(t, STOP));
+  const bySentence = [0, 1, 2].map((i) => heard.filter((w) => w.sentence === i).map((w) => w.word).join(" "));
+  historyLines.forEach((line, i) => {
+    line.textContent = bySentence[i];
+    line.setAttribute("fill", "#e8edf7");
+  });
+  note.setAttribute("opacity", stopped ? 1 : 0);
+  dropped.setAttribute("opacity", stopped ? 1 : 0);
+
+  // The meter's trace, up to now.
+  const points = [];
+  for (let i = 0; i <= 200; i++) {
+    const s = (i / 200) * SPAN;
+    if (s > t) break;
+    points.push(`${MX + (s / SPAN) * MW},${yOf(probability(s))}`);
+  }
+  trace.setAttribute("points", points.join(" "));
+  const holdFrom = clamp(t - INTERRUPT, 0, CONFIRM);
+  hold.setAttribute("x", MX + (INTERRUPT / SPAN) * MW);
+  hold.setAttribute("width", (holdFrom / SPAN) * MW);
+  hold.setAttribute("opacity", t >= INTERRUPT ? 0.2 : 0);
+  el("you").setAttribute("opacity", ease(seg(t, INTERRUPT - 0.2, INTERRUPT + 0.2)));
+  el("verdict").setAttribute("opacity", ease(seg(t, STOP, STOP + 0.3)));
+});
+</script>
+</body>
+</html>

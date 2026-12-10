@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="scene" content="960 540 12 15">
+<title>From your last word to Lune's first word</title>
+<link rel="stylesheet" href="scene.css">
+</head>
+<body>
+<svg viewBox="0 0 960 540" id="stage">
+  <text class="title" x="40" y="46">From your last word to Lune's first word</text>
+
+  <!-- The clock starts when you stop talking. -->
+  <text id="clock" class="mono" x="920" y="52" text-anchor="end" font-size="34" font-weight="700" fill="#e4c25e">0.00 s</text>
+  <text class="muted" x="920" y="74" text-anchor="end" font-size="13">since you stopped talking (slowed down 5 times)</text>
+
+  <!-- What you say. -->
+  <text class="muted" x="40" y="120" font-size="15">You</text>
+  <g id="wave"></g>
+  <text id="said" x="560" y="124" font-size="19" font-style="italic" opacity="0">"Could you put the cup on the shelf?"</text>
+
+  <!-- The pipeline. -->
+  <g id="pipeline"></g>
+
+  <!-- The time each step takes, to scale. -->
+  <text class="title" x="40" y="372">Where the 0.8 seconds go</text>
+  <g id="bar"></g>
+  <g id="legend"></g>
+
+  <!-- What Lune says. -->
+  <g id="reply" opacity="0">
+    <rect x="40" y="498" width="880" height="34" rx="17" fill="#1b2d58" stroke="#e4c25e" stroke-width="1.5"/>
+    <text x="64" y="520" font-size="16"><tspan fill="#e4c25e" font-weight="700">Lune</tspan><tspan dx="12">"Sure." </tspan><tspan class="muted" dx="8">First audio, about 0.8 s after the end of your speech.</tspan></text>
+  </g>
+</svg>
+<script src="scene.js"></script>
+<script>
+const { make, el, clamp, seg, ease, window_ } = Scene;
+
+const SPEECH = [0.7, 3.2];
+const SLOWDOWN = 5;
+// In seconds after the end of the speech, as measured on the RTX 4090 of ARCHITECTURE.md.
+const STEPS = [
+  { key: "silence", label: "silence before the check", from: 0, to: 0.2, color: "#3a4a78" },
+  { key: "turn", label: "end-of-turn check", from: 0.2, to: 0.235, color: "#e4c25e" },
+  { key: "asr", label: "recognition", from: 0.235, to: 0.241, color: "#5ec8e4" },
+  { key: "llm", label: "LLM, first sentence", from: 0.241, to: 0.491, color: "#a78bfa" },
+  { key: "tts", label: "speech synthesis", from: 0.491, to: 0.591, color: "#4ade80" },
+  { key: "rest", label: "audio path and glue", from: 0.591, to: 0.8, color: "#24345f" },
+];
+const BOXES = [
+  { name: "Microphone", sub: "echo cancelled", color: "#5ec8e4", lit: (c, s) => s },
+  { name: "Voice activity", sub: "Silero VAD", color: "#5ec8e4", lit: (c, s) => s },
+  { name: "End of turn", sub: "smart-turn v3", color: "#e4c25e", lit: (c) => c >= 0.2, chip: ["200 ms of silence,", "then about 35 ms to judge"] },
+  { name: "Recognition", sub: "Parakeet TDT", color: "#5ec8e4", lit: (c) => c >= 0.235, chip: ["about 6 ms", "for the whole utterance"] },
+  { name: "Dialogue", sub: "Qwen3.5 and tools", color: "#a78bfa", lit: (c) => c >= 0.241, chip: ["first sentence in", "180 to 330 ms"] },
+  { name: "Speech", sub: "Kokoro-82M", color: "#4ade80", lit: (c) => c >= 0.491, chip: ["about 100 ms", "a sentence"] },
+];
+
+// The waveform of what you say.
+const wave = el("wave");
+const bars = [];
+for (let i = 0; i < 56; i++) {
+  const envelope = 0.35 + 0.65 * Math.abs(Math.sin(i * 0.55) * Math.cos(i * 0.21 + 1));
+  bars.push({ envelope, node: make("rect", { x: 90 + i * 8, width: 4, rx: 2, fill: "#5ec8e4" }, wave) });
+}
+
+// The pipeline's boxes.
+const pipeline = el("pipeline");
+const boxW = 135, gap = 18, rowY = 160, boxH = 84;
+const boxes = BOXES.map((box, i) => {
+  const x = 30 + i * (boxW + gap);
+  const group = make("g", {}, pipeline);
+  const rect = make("rect", { x, y: rowY, width: boxW, height: boxH, rx: 10, class: "box" }, group);
+  const name = make("text", { x: x + boxW / 2, y: rowY + 38, "text-anchor": "middle", "font-size": 16, "font-weight": 600 }, group);
+  name.textContent = box.name;
+  const sub = make("text", { x: x + boxW / 2, y: rowY + 60, "text-anchor": "middle", "font-size": 12.5, class: "muted" }, group);
+  sub.textContent = box.sub;
+  if (i > 0) {
+    make("path", { d: `M ${x - gap + 3} ${rowY + boxH / 2} L ${x - 4} ${rowY + boxH / 2}`, stroke: "#4a5d94", "stroke-width": 2, "marker-end": "url(#arrow)" }, pipeline);
+  }
+  const chip = make("g", { opacity: 0 }, pipeline);
+  (box.chip || []).forEach((line, j) => {
+    const text = make("text", { x: x + boxW / 2, y: rowY + boxH + 24 + j * 17, "text-anchor": "middle", "font-size": 12.5, fill: box.color }, chip);
+    text.textContent = line;
+  });
+  return { rect, chip, box };
+});
+const defs = make("defs", {}, el("stage"));
+const marker = make("marker", { id: "arrow", markerWidth: 8, markerHeight: 8, refX: 6, refY: 4, orient: "auto" }, defs);
+make("path", { d: "M 0 0 L 8 4 L 0 8 z", fill: "#4a5d94" }, marker);
+
+// The bar, to scale: 0.8 s over 880 px.
+const barX = 40, barY = 384, barW = 880, barH = 38, total = 0.8;
+const px = (s) => (s / total) * barW;
+const barNode = el("bar");
+make("rect", { x: barX, y: barY, width: barW, height: barH, rx: 6, fill: "#0f1a3a", stroke: "#2b3d6e" }, barNode);
+const segments = STEPS.map((step) => make("rect", { x: barX + px(step.from), y: barY, height: barH, width: 0, fill: step.color }, barNode));
+for (let s = 0; s <= 0.8001; s += 0.2) {
+  make("line", { x1: barX + px(s), x2: barX + px(s), y1: barY + barH, y2: barY + barH + 6, stroke: "#4a5d94" }, barNode);
+  const label = make("text", { x: barX + px(s), y: barY + barH + 22, "text-anchor": s === 0 ? "start" : s > 0.79 ? "end" : "middle", "font-size": 12, class: "muted mono" }, barNode);
+  label.textContent = `${s.toFixed(1)} s`;
+}
+const legend = el("legend");
+STEPS.forEach((step, i) => {
+  const column = (i % 3) * 290, row = Math.floor(i / 3) * 20;
+  make("rect", { x: 40 + column, y: 460 + row, width: 11, height: 11, rx: 3, fill: step.color }, legend);
+  const text = make("text", { x: 58 + column, y: 470 + row, "font-size": 12.5, class: "muted" }, legend);
+  text.textContent = step.label;
+});
+
+Scene.run(12, (t) => {
+  const speaking = t >= SPEECH[0] && t < SPEECH[1];
+  const since = clamp((t - SPEECH[1]) / SLOWDOWN, 0, total);
+  const clock = t < SPEECH[1] ? 0 : since;
+
+  // The waveform moves while you speak.
+  bars.forEach((bar, i) => {
+    const edge = clamp(Math.min(i, 55 - i) / 4);
+    const level = speaking ? bar.envelope * (0.55 + 0.45 * Math.sin(t * 14 + i * 1.7)) * edge : 0;
+    const h = Math.max(3, level * 54);
+    bar.node.setAttribute("height", h);
+    bar.node.setAttribute("y", 110 - h / 2);
+    bar.node.setAttribute("opacity", t < SPEECH[0] - 0.2 ? 0.15 : 1);
+  });
+  el("said").setAttribute("opacity", ease(seg(t, 1.2, 2.0)) * (1 - ease(seg(t, 8.8, 9.6))));
+
+  boxes.forEach(({ rect, chip, box }) => {
+    const on = box.lit(clock, speaking);
+    rect.setAttribute("stroke", on ? box.color : "#2b3d6e");
+    rect.setAttribute("stroke-width", on ? 2.5 : 1.5);
+    rect.setAttribute("fill", on ? "#17285a" : "#121f44");
+    chip.setAttribute("opacity", box.chip && box.lit(clock, false) ? 1 : 0);
+  });
+
+  STEPS.forEach((step, i) => {
+    const w = clamp(clock, step.from, step.to) - step.from;
+    segments[i].setAttribute("width", px(w));
+  });
+  el("clock").textContent = `${clock.toFixed(2)} s`;
+  el("clock").setAttribute("fill", clock >= 0.78 ? "#4ade80" : "#e4c25e");
+  el("reply").setAttribute("opacity", ease(seg(clock, 0.7, 0.8)) * (1 - ease(seg(t, 10.6, 11.4))));
+});
+</script>
+</body>
+</html>

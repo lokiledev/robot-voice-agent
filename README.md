@@ -50,7 +50,7 @@ Speech goes through a cascade, voice activity, end of turn, speech recognition, 
 speech synthesis, rather than a speech-to-speech model: driving a robot needs tool calls, an
 editable dialogue history and a character prompt of its own. The robot body here is a mock server
 with the API a real robot would expose; its tasks and motions take a random time and sometimes
-fail. [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) zooms in on each part.
+fail. [docs/design/ARCHITECTURE.md](docs/design/ARCHITECTURE.md) zooms in on each part.
 
 ## Getting started
 

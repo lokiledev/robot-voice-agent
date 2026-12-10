@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="scene" content="960 540 12 15">
+<title>Cascade, realtime and full duplex, on the same lunch question</title>
+<link rel="stylesheet" href="scene.css">
+</head>
+<body>
+<svg viewBox="0 0 960 540" id="stage">
+  <text class="title" x="40" y="40">The same lunch question, three ways</text>
+  <g id="panels"></g>
+  <line id="playhead" y1="56" y2="506" stroke="#e4c25e" stroke-width="1.5" opacity="0.8"/>
+  <g id="legend"></g>
+</svg>
+<script src="scene.js"></script>
+<script>
+const { make, el, clamp } = Scene;
+
+const USER = "#5ec8e4", BOT = "#a78bfa", STT = "#3a4a78", LLM = "#e4c25e", TTS = "#4ade80", ALL = "#f472b6";
+const X0 = 150, SPAN = 10, PX = 770 / SPAN;
+const x = (s) => X0 + s * PX;
+
+// Each panel: a title, what it says in a line, and the blocks of the lanes: [from, to, text].
+const PANELS = [
+  {
+    name: "Cascade", note: "Three models in a row. Each handoff adds delay, and the system decides when your turn is over.",
+    user: [[0.2, 2.0, "Lunch ideas?"], [5.4, 6.2, "Mm-hmm"]],
+    bot: [[3.0, 5.2, "Sure. A grilled salad..."], [7.0, 9.6, "Got it. Keep it simple?"]],
+    hops: [[2.0, 2.4, STT], [2.4, 2.8, LLM], [2.8, 3.0, TTS], [6.2, 6.5, STT], [6.5, 6.8, LLM], [6.8, 7.0, TTS]],
+  },
+  {
+    name: "Realtime model", note: "One model hears and speaks. It is faster, but the turns are still discrete.",
+    user: [[0.2, 2.0, "Lunch ideas?"], [4.6, 5.4, "Mm-hmm"]],
+    bot: [[2.4, 4.4, "Try a veggie wrap..."], [5.7, 8.6, "I can tailor it to you."]],
+    hops: [[2.0, 2.4, ALL], [5.4, 5.7, ALL]],
+  },
+  {
+    name: "Full duplex", note: "It listens while it speaks, and decides many times a second whether to go on, pause or yield.",
+    user: [[0.2, 2.0, "Lunch ideas?"], [3.2, 4.0, "Mm-hmm"], [5.2, 7.2, "Wait, do I cook?"]],
+    bot: [[1.5, 5.4, "Sure. Something simple, like a grilled salad..."], [7.5, 9.8, "There are other options..."]],
+    hops: [],
+    ticks: true,
+    marks: [[3.45, "keeps talking"], [5.45, "yields"]],
+  },
+];
+
+const panels = el("panels");
+const blocks = [];
+const H = 150;
+PANELS.forEach((panel, i) => {
+  const y = 64 + i * H;
+  make("rect", { x: 20, y, width: 920, height: H - 10, rx: 10, class: "box" }, panels);
+  make("text", { x: 36, y: y + 28, "font-size": 16, "font-weight": 700 }, panels).textContent = panel.name;
+  make("text", { x: 36, y: y + 133, "font-size": 12.5, class: "muted" }, panels).textContent = panel.note;
+  make("text", { x: 140, y: y + 57, "text-anchor": "end", "font-size": 12.5, class: "muted" }, panels).textContent = "You";
+  make("text", { x: 140, y: y + 97, "text-anchor": "end", "font-size": 12.5, class: "muted" }, panels).textContent = "Assistant";
+  const add = (from, to, row, color, text, dark = true) => {
+    const rect = make("rect", { y: y + (row === 0 ? 44 : 84), height: 22, rx: 5, fill: color }, panels);
+    const label = make("text", { y: y + (row === 0 ? 59 : 99), "font-size": 11.5, "font-weight": 600, fill: dark ? "#0b1430" : "#fff" }, panels);
+    label.textContent = text;
+    blocks.push({ from, to, rect, label });
+  };
+  panel.user.forEach(([from, to, text]) => add(from, to, 0, USER, text));
+  panel.bot.forEach(([from, to, text]) => add(from, to, 1, BOT, text));
+  panel.hops.forEach(([from, to, color]) => add(from, to, 1, color, ""));
+  if (panel.ticks) {
+    for (let s = 0.2; s < 9.9; s += 0.25) {
+      const tick = make("line", { x1: x(s), x2: x(s), y1: y + 72, y2: y + 80, stroke: "#4ade80", "stroke-width": 1.5 }, panels);
+      blocks.push({ from: s, to: s, rect: tick, label: null, tick: true });
+    }
+    panel.marks.forEach(([s, text]) => {
+      const t = make("text", { x: x(s), y: y + 114, "font-size": 11.5, "font-weight": 700, fill: "#4ade80", "text-anchor": "middle" }, panels);
+      t.textContent = text;
+      blocks.push({ from: s, to: s, rect: t, label: null, tick: true });
+    });
+  }
+});
+
+const legend = el("legend");
+[["speech to text", STT], ["language model", LLM], ["text to speech", TTS], ["one model", ALL], ["decision, many a second", "#4ade80"]].forEach(([text, color], i) => {
+  const lx = 150 + i * 150;
+  make("rect", { x: lx, y: 514, width: 10, height: 10, rx: 2, fill: color }, legend);
+  make("text", { x: lx + 16, y: 523, "font-size": 11.5, class: "muted" }, legend).textContent = text;
+});
+
+Scene.run(12, (t) => {
+  const s = clamp(t - 1.0, 0, SPAN);
+  blocks.forEach((b) => {
+    if (b.tick) {
+      b.rect.setAttribute("opacity", s >= b.from ? 1 : 0);
+      return;
+    }
+    const progress = clamp((s - b.from) / (b.to - b.from));
+    b.rect.setAttribute("x", x(b.from));
+    b.rect.setAttribute("width", (b.to - b.from) * PX * progress);
+    if (b.label) {
+      b.label.setAttribute("x", x(b.from) + 6);
+      b.label.setAttribute("opacity", progress >= 1 ? 1 : 0);
+      // A block too narrow for its words drops the last ones.
+      const room = (b.to - b.from) * PX - 6;
+      while (b.label.getComputedTextLength() > room && b.label.textContent.includes(" ")) {
+        b.label.textContent = b.label.textContent.replace(/\s*\S+$/, "");
+      }
+    }
+  });
+  const head = el("playhead");
+  head.setAttribute("x1", x(s));
+  head.setAttribute("x2", x(s));
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,97 @@
+/* Lune's palette: night blue, silver and gold, as in the banner. */
+:root {
+  --lune-night: #0a1228;
+  --lune-night-2: #121f44;
+  --lune-gold: #e4c25e;
+  --lune-gold-deep: #b58a2c;
+  --lune-silver: #cfd3d9;
+}
+
+[data-md-color-scheme="default"] {
+  --md-primary-fg-color: #14224d;
+  --md-primary-fg-color--light: #2a3b73;
+  --md-primary-fg-color--dark: #0a1228;
+  --md-accent-fg-color: #94701f;
+  --md-typeset-a-color: #2a3b8f;
+}
+
+[data-md-color-scheme="slate"] {
+  --md-primary-fg-color: #0f1a3a;
+  --md-primary-fg-color--light: #1b2d58;
+  --md-primary-fg-color--dark: #070c1d;
+  --md-accent-fg-color: #e4c25e;
+  --md-typeset-a-color: #8fb0ff;
+  --md-default-bg-color: #0b1430;
+  --md-default-bg-color--light: #101b3d;
+  --md-code-bg-color: #0f1a3a;
+}
+
+.md-header__button.md-logo img {
+  height: 1.6rem;
+}
+
+/* Animated scenes and their frames: dark stages that look the same in both color schemes. */
+.md-typeset figure.scene {
+  margin: 1.6rem 0;
+}
+
+.md-typeset figure.scene img,
+.md-typeset figure.scene iframe {
+  display: block;
+  width: 100%;
+  border: 1px solid #25355f;
+  border-radius: 0.6rem;
+  background: var(--lune-night);
+  box-shadow: 0 6px 24px rgba(10, 18, 40, 0.25);
+}
+
+.md-typeset figure.scene iframe {
+  border: 1px solid #25355f;
+}
+
+.md-typeset figure.scene figcaption {
+  margin-top: 0.6rem;
+}
+
+/* The home page. */
+.lune-hero {
+  text-align: center;
+  margin: 0.5rem 0 2rem;
+}
+
+.lune-hero img.banner {
+  width: min(560px, 100%);
+}
+
+.lune-hero .tagline {
+  font-size: 1.15rem;
+  max-width: 34rem;
+  margin: 0.4rem auto 1.2rem;
+}
+
+/* Cards that lead to the next page. */
+.md-typeset .grid.cards > ul > li,
+.md-typeset .grid.cards > ol > li {
+  border-radius: 0.5rem;
+}
+
+.md-typeset .grid.cards > ul > li:hover {
+  border-color: var(--md-accent-fg-color);
+}
+
+/* The command to run, and what it shows. */
+.md-typeset .try {
+  border-left: 3px solid var(--md-accent-fg-color);
+  padding: 0.1rem 0 0.1rem 0.9rem;
+  margin: 1.2rem 0;
+}
+
+.md-typeset .try > p:first-child {
+  margin-top: 0;
+  font-weight: 600;
+}
+
+/* A short reference to the literature, at the foot of a feature page. */
+.md-typeset .in-the-literature {
+  margin-top: 2rem;
+}

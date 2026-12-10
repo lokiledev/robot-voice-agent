@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="scene" content="960 540 11 15">
+<title>Speaking sentence by sentence</title>
+<link rel="stylesheet" href="scene.css">
+</head>
+<body>
+<svg viewBox="0 0 960 540" id="stage">
+  <text class="title" x="40" y="46">Speaking sentence by sentence</text>
+  <text class="muted" x="920" y="46" text-anchor="end" font-size="13">example timings, one reply of three sentences</text>
+  <g id="axis"></g>
+  <g id="lanes"></g>
+  <g id="verdict"></g>
+  <line id="playhead" y1="76" y2="470" stroke="#e4c25e" stroke-width="2"/>
+  <text id="now" class="mono" x="0" y="494" font-size="14" fill="#e4c25e" text-anchor="middle">0.0 s</text>
+</svg>
+<script src="scene.js"></script>
+<script>
+const { make, el, clamp, seg, ease } = Scene;
+
+// Seconds since the LLM started to write. The LLM finishes a sentence every 0.3 s, Kokoro takes
+// 0.1 s a sentence, and the speaker takes as long as the sentence lasts when read out.
+const SENTENCES = [
+  { text: "Sure, I can do that.", color: "#5ec8e4", written: 0.25, play: 1.4 },
+  { text: "The cup is red, so it is easy to find.", color: "#a78bfa", written: 0.55, play: 2.0 },
+  { text: "I will tell you when it is done.", color: "#4ade80", written: 0.85, play: 1.6 },
+];
+const SYNTH = 0.1;
+const WHOLE_SYNTH = 0.3;
+
+// The bars of each way of speaking, as [from, to] in seconds.
+const streaming = [];
+let free = 0;
+SENTENCES.forEach((s, i) => {
+  const from = i === 0 ? 0 : SENTENCES[i - 1].written;
+  const synth = [s.written, s.written + SYNTH];
+  const start = Math.max(synth[1], free);
+  free = start + s.play;
+  streaming.push({ llm: [from, s.written], tts: synth, play: [start, free] });
+});
+const whole = (() => {
+  const written = SENTENCES[SENTENCES.length - 1].written;
+  let at = written + WHOLE_SYNTH;
+  const play = SENTENCES.map((s) => {
+    const bar = [at, at + s.play];
+    at += s.play;
+    return bar;
+  });
+  return { written, synth: [written, written + WHOLE_SYNTH], play };
+})();
+
+const X0 = 170, SPAN = 6.6, PX = 740 / SPAN;
+const x = (s) => X0 + s * PX;
+const axis = el("axis");
+for (let s = 0; s <= 6; s++) {
+  make("line", { x1: x(s), x2: x(s), y1: 80, y2: 470, stroke: "#1b2a55" }, axis);
+  const label = make("text", { x: x(s), y: 70, "text-anchor": "middle", "font-size": 12, class: "muted mono" }, axis);
+  label.textContent = `${s} s`;
+}
+
+const lanes = el("lanes");
+const bars = [];
+function lane(label, y, rows) {
+  make("text", { x: 40, y: y - 12, "font-size": 15, "font-weight": 700, fill: "#e8edf7" }, lanes).textContent = label;
+  rows.forEach((row, r) => {
+    const yy = y + r * 30;
+    make("text", { x: 160, y: yy + 17, "text-anchor": "end", "font-size": 12.5, class: "muted" }, lanes).textContent = row;
+  });
+}
+const rowY = (group, row) => group + row * 30;
+
+// Wait for the whole reply.
+lane("Wait for the whole reply", 118, ["LLM writes", "Kokoro speaks it", "Speaker"]);
+const wholeBars = [
+  { from: 0, to: whole.written, row: 0, color: "#3a4a78", label: "" },
+  { from: whole.synth[0], to: whole.synth[1], row: 1, color: "#e4c25e", label: "" },
+  ...whole.play.map(([from, to], i) => ({ from, to, row: 2, color: SENTENCES[i].color, label: `${i + 1}` })),
+];
+wholeBars.forEach((b) => bars.push({ ...b, y: rowY(118, b.row), node: make("rect", { y: rowY(118, b.row) + 3, height: 20, rx: 4, fill: b.color }, lanes) }));
+// Sentence by sentence.
+lane("Sentence by sentence", 300, ["LLM writes", "Kokoro speaks it", "Speaker"]);
+streaming.forEach((s, i) => {
+  const color = SENTENCES[i].color;
+  [["llm", 0, "#3a4a78"], ["tts", 1, "#e4c25e"], ["play", 2, color]].forEach(([key, row, fill]) => {
+    const [from, to] = s[key];
+    bars.push({ from, to, row, y: rowY(300, row), color: fill, label: key === "play" ? `${i + 1}` : "", node: make("rect", { y: rowY(300, row) + 3, height: 20, rx: 4, fill }, lanes) });
+  });
+});
+bars.forEach((b) => {
+  b.text = make("text", { y: b.y + 18, "text-anchor": "middle", "font-size": 12, "font-weight": 700, fill: "#0b1430" }, lanes);
+  b.text.textContent = b.label;
+});
+
+// What each way sounds like, and when the first word comes.
+const verdict = el("verdict");
+const firstWhole = whole.play[0][0], firstStream = streaming[0].play[0];
+const tagWhole = make("text", { x: x(firstWhole) + 8, y: 232, "font-size": 14, "font-weight": 700, fill: "#fb923c", opacity: 0 }, verdict);
+tagWhole.textContent = `first word at ${firstWhole.toFixed(2)} s`;
+const tagStream = make("text", { x: x(firstStream) + 8, y: 414, "font-size": 14, "font-weight": 700, fill: "#4ade80", opacity: 0 }, verdict);
+tagStream.textContent = `first word at ${firstStream.toFixed(2)} s`;
+make("text", { x: 40, y: 520, "font-size": 15 }, verdict).innerHTML =
+  '<tspan fill="#8d9bb8">The speaker takes longer to say a sentence than the rest takes to prepare the next one, so only the first wait is felt.</tspan>';
+
+Scene.run(11, (t) => {
+  const s = clamp(t - 1.0, 0, SPAN);
+  bars.forEach((b) => {
+    const progress = clamp((s - b.from) / (b.to - b.from));
+    b.node.setAttribute("x", x(b.from));
+    b.node.setAttribute("width", Math.max(0, (b.to - b.from) * PX * progress));
+    b.text.setAttribute("x", x(b.from) + ((b.to - b.from) * PX * progress) / 2);
+    b.text.setAttribute("opacity", progress > 0.5 ? 1 : 0);
+  });
+  const head = el("playhead");
+  head.setAttribute("x1", x(s));
+  head.setAttribute("x2", x(s));
+  const now = el("now");
+  now.setAttribute("x", x(s));
+  now.textContent = `${s.toFixed(2)} s`;
+  tagWhole.setAttribute("opacity", s >= firstWhole ? 1 : 0);
+  tagStream.setAttribute("opacity", s >= firstStream ? 1 : 0);
+});
+</script>
+</body>
+</html>

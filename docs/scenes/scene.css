@@ -1,0 +1,68 @@
+/* Shared look of the animated scenes: a night-blue stage, silver lines, gold for what matters. */
+:root {
+  --bg: #0b1430;
+  --bg-2: #121f44;
+  --line: #2b3d6e;
+  --text: #e8edf7;
+  --muted: #8d9bb8;
+  --gold: #e4c25e;
+  --audio: #5ec8e4;
+  --think: #a78bfa;
+  --ok: #4ade80;
+  --warn: #fb923c;
+  --bad: #f87171;
+  --body: #f472b6;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: Inter, "Noto Sans", "Segoe UI", system-ui, "Liberation Sans", sans-serif;
+  overflow: hidden;
+}
+
+body {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+svg text {
+  font-family: inherit;
+  fill: var(--text);
+}
+
+.mono {
+  font-family: "JetBrains Mono", "DejaVu Sans Mono", ui-monospace, monospace;
+}
+
+.muted {
+  fill: var(--muted);
+}
+
+.box {
+  fill: var(--bg-2);
+  stroke: var(--line);
+  stroke-width: 1.5;
+}
+
+.title {
+  font-size: 15px;
+  font-weight: 600;
+  fill: var(--muted);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}

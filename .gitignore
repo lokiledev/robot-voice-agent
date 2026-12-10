@@ -19,3 +19,5 @@ auto.key
 
 # Nyx, the simulated camera's renderer, caches its scenes where it runs.
 __nyx_cache__/
+.render/
+site/
