@@ -745,7 +745,7 @@ targets.
   its skin and face shapes as arrays, and each clip as its bones' rotations. Genesis shows the
   mesh with vertices the sim sets: before each frame, `rva_robot_sim.actor` poses each person
   and skins them in numpy, about a millisecond a person, and a patch of the Nyx plugin
-  (`nyx_skinned`) streams them to the path tracer ([AVATAR_ANIMATION.md](AVATAR_ANIMATION.md)). RenderPeople's scans look
+  (`nyx_skinned`) streams them to the path tracer. RenderPeople's scans look
   more real, but their terms forbid computer vision use without written consent; Objaverse's
   scans each need their own fixes. They are the simulation's NPCs: the `npc` CLI moves them
   while it runs, through the `person_pose` mailbox of the simulation's own node, without loading

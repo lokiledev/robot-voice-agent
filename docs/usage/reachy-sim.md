@@ -147,5 +147,3 @@ ends on a `robot_speech` topic, and the scenario's people read it to wait for th
 
 [Simulated robot](../design/ARCHITECTURE.md#simulated-robot) in the design notes covers the servo
 model, the clock the simulation publishes on, the Stewart platform's kinematics and the avatars.
-The proposal [people that move in the simulation](../design/AVATAR_ANIMATION.md) tells how the
-people were made to move.

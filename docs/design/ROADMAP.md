@@ -126,8 +126,7 @@ what exists and why.
       the scenario unless wrapped with `anyway`.
     - Walking to a given point and looking somewhere.
 - **The simulated people walk only where their clips take them.** In `greeting` they idle, talk
-  with gestures and listen, blinking, skinned in numpy and shown by Nyx through a patch
-  ([AVATAR_ANIMATION.md](AVATAR_ANIMATION.md)). Mia says her lines at their times, gesturing,
+  with gestures and listen, blinking, skinned in numpy and shown by Nyx through a patch. Mia says her lines at their times, gesturing,
   synthesized once by Kokoro and played into the `rva_sim_room` PipeWire sink the agent listens
   to, her mouth opening as loud as the line is: one viseme, `AA_VI_10_aa`, not the shapes of the
   sounds yet. In `greeting_as_mia` or `greeting_as_ben` the real microphone speaks for one of

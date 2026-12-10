@@ -13,10 +13,6 @@ them when you want to change Lune, or to know why it is built this way.
 
     What is missing or weak, and what was decided about it.
 
--   [**Avatar animation**](AVATAR_ANIMATION.md)
-
-    A proposal for people that move in the simulation, and how it was done.
-
 </div>
 
 !!! note

@@ -32,6 +32,8 @@
 
 /* Animated scenes and their frames: dark stages that look the same in both color schemes. */
 .md-typeset figure.scene {
+  display: block;
+  width: 100%;
   margin: 1.6rem 0;
 }
 
@@ -94,4 +96,16 @@
 /* A short reference to the literature, at the foot of a feature page. */
 .md-typeset .in-the-literature {
   margin-top: 2rem;
+}
+
+/* Buttons under a scene: full screen, or its own tab. */
+.md-typeset figure.scene .scene-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin-top: 0.8rem;
+}
+
+.md-typeset figure.scene .scene-actions .md-button {
+  margin: 0;
 }

@@ -41,7 +41,6 @@ nav = [
     "design/index.md",
     "design/ARCHITECTURE.md",
     "design/ROADMAP.md",
-    "design/AVATAR_ANIMATION.md",
   ] },
 ]
 
